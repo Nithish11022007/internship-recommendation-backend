@@ -1,0 +1,64 @@
+import { toNodeHandler } from "better-auth/node";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import morgan from "morgan";
+import { HTTP_STATUS } from "@/constants/http-status.js";
+import healthRouter from "@/features/health/routes/health-routes.js";
+import { authMiddleware } from "@/middleware/auth-middleware.js";
+import { errorMiddleware } from "@/middleware/error-middleware.js";
+import { notFoundMiddleware } from "@/middleware/not-found-middleware.js";
+import { auth } from "@/providers/auth.js";
+import { AppError } from "@/utils/app-error.js";
+
+const app = express();
+
+app.use(express.json());
+
+app.use(cors());
+
+app.use(helmet());
+
+app.use(morgan("dev"));
+
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.get("/", (_req, res) => {
+  res.json({
+    success: true,
+    message: "AI Portfolio Builder API",
+    environment: process.env.NODE_ENV,
+  });
+});
+
+app.get("/test", (_req, res) => {
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+  });
+});
+
+app.get("/error", (_req, _res) => {
+  throw new AppError("Test error", 400);
+});
+app.get("/protected", authMiddleware, (req, res) => {
+  res.json({
+    success: true,
+    message: "Protected route reached",
+    user: req.user,
+  });
+});
+
+app.get("/me", authMiddleware, (req, res) => {
+  res.json({
+    success: true,
+    user: req.user,
+  });
+});
+
+app.use("/health", healthRouter);
+
+app.use(notFoundMiddleware);
+
+app.use(errorMiddleware);
+
+export default app;

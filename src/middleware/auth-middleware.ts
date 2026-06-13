@@ -1,0 +1,28 @@
+import { fromNodeHeaders } from "better-auth/node";
+import type { NextFunction, Request, Response } from "express";
+
+import { HTTP_STATUS } from "@/constants/http-status.js";
+import { auth } from "@/providers/auth.js";
+import { AppError } from "@/utils/app-error.js";
+
+export const authMiddleware = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+
+    if (!session) {
+      throw new AppError("Unauthorized", HTTP_STATUS.UNAUTHORIZED);
+    }
+
+    req.user = session.user;
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
