@@ -97,31 +97,35 @@ def scrape_internshala_internships(search_keyword="developer"):
         print(f"[Internshala] Scraping error: {e}")
         return []
 
-def scrape_linkedin_guest_jobs(keyword="software engineer", location="India"):
-    """Scrapes LinkedIn guest page without auth blocks."""
-    print(f"[LinkedIn] Fetching guest listings for {keyword} in {location}...")
-    url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={keyword}&location={location}&start=0"
+def scrape_skill_india_opportunities(search_keyword="developer"):
+    """Scrapes Skill India Opportunities portal for internships."""
+    print(f"[Skill India] Scraping opportunities for keyword: {search_keyword}...")
+    url = f"https://www.skillindiadigital.gov.in/opportunities?search={search_keyword}"
     
     try:
         response = requests.get(url, headers=get_headers(), timeout=15)
         if response.status_code != 200:
-            print(f"[LinkedIn] Guest endpoint blocked or failed (HTTP {response.status_code})")
+            print(f"[Skill India] Failed to load opportunities page (HTTP {response.status_code})")
             return []
             
         soup = BeautifulSoup(response.text, 'html.parser')
-        cards = soup.find_all('li')
+        
+        # Skill India Digital uses opportunity card layouts
+        cards = soup.find_all('div', class_='opportunity-card') or soup.find_all('div', class_='card')
         
         jobs = []
         for card in cards:
-            title_el = card.find('h3', class_='base-search-card__title')
-            company_el = card.find('a', class_='hidden-nested-link') or card.find('h4', class_='base-search-card__subtitle')
-            loc_el = card.find('span', class_='job-search-card__location')
-            link_el = card.find('a', class_='base-card__full-link')
+            title_el = card.find('h3') or card.find('div', class_='card-title') or card.find('h4')
+            company_el = card.find('p', class_='employer-name') or card.find('div', class_='subtitle')
+            loc_el = card.find('span', class_='location') or card.find('p', class_='location')
+            detail_link_el = card.find('a')
             
             title = title_el.get_text().strip() if title_el else ""
             company = company_el.get_text().strip() if company_el else ""
-            location_str = loc_el.get_text().strip() if loc_el else "Remote"
-            detail_url = link_el['href'] if link_el else ""
+            location = loc_el.get_text().strip() if loc_el else "India"
+            detail_url = detail_link_el['href'] if detail_link_el else ""
+            if detail_url and not detail_url.startswith("http"):
+                detail_url = "https://www.skillindiadigital.gov.in" + detail_url
             
             if not title or not company:
                 continue
@@ -130,13 +134,13 @@ def scrape_linkedin_guest_jobs(keyword="software engineer", location="India"):
                 "title": title,
                 "company": company,
                 "detail_url": detail_url,
-                "location": location_str,
-                "source": "LinkedIn"
+                "location": location,
+                "source": "Skill India"
             })
             
         return jobs
     except Exception as e:
-        print(f"[LinkedIn] Scraping error: {e}")
+        print(f"[Skill India] Scraping error: {e}")
         return []
 
 def fetch_and_parse_job_details(job):
@@ -269,12 +273,12 @@ def run_scraper_orchestrator():
     except Exception as e:
         print(f"Failed during Internshala crawling: {e}")
         
-    # Scrape LinkedIn guest
+    # Scrape Skill India
     try:
-        linkedin_jobs = scrape_linkedin_guest_jobs("software engineer intern", "India")
-        all_jobs.extend(linkedin_jobs)
+        skill_india_jobs = scrape_skill_india_opportunities("developer")
+        all_jobs.extend(skill_india_jobs)
     except Exception as e:
-        print(f"Failed during LinkedIn crawling: {e}")
+        print(f"Failed during Skill India crawling: {e}")
 
     # Fallback to local mockup data if crawling returned empty list
     if not all_jobs:
