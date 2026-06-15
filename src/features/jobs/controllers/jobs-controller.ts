@@ -28,13 +28,13 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
   try {
     // 1. Authorization API Secret Key Check
     const authHeader = req.headers.authorization;
-    const expectedToken = process.env.API_SECRET_KEY || "your_api_ingest_secret_token";
+    const expectedToken = (process.env.API_SECRET_KEY || "your_api_ingest_secret_token").replace(/['"]/g, "");
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       throw new AppError("Unauthorized - Missing token", HTTP_STATUS.UNAUTHORIZED);
     }
 
-    const token = authHeader.split(" ")[1];
+    const token = authHeader.split(" ")[1].replace(/['"]/g, "");
     if (token !== expectedToken) {
       throw new AppError("Forbidden - Invalid API Secret Key", HTTP_STATUS.FORBIDDEN);
     }

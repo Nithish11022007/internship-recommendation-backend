@@ -8,8 +8,8 @@ from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor
 
 # Target Backend Ingestion API Config
-API_INGEST_URL = os.getenv("API_INGEST_URL", "http://localhost:5000/api/jobs/ingest")
-API_SECRET_KEY = os.getenv("API_SECRET_KEY", "your_api_ingest_secret_token")
+API_INGEST_URL = os.getenv("API_INGEST_URL", "http://localhost:5001/api/jobs/ingest")
+API_SECRET_KEY = os.getenv("API_SECRET_KEY", "your_api_ingest_secret_token").replace('"', '').replace("'", "")
 
 # Mock User-Agents to prevent bot detection blocks
 USER_AGENTS = [
