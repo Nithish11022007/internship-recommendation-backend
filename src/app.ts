@@ -6,6 +6,7 @@ import morgan from "morgan";
 import { HTTP_STATUS } from "@/constants/http-status.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
 import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
+import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
 import { notFoundMiddleware } from "@/middleware/not-found-middleware.js";
@@ -58,7 +59,7 @@ app.get("/me", authMiddleware, (req, res) => {
 
 app.use("/health", healthRouter);
 app.use("/api/jobs", jobsRouter);
-
+app.use("/api/resume", resumeRouter);
 app.use(notFoundMiddleware);
 
 app.use(errorMiddleware);
