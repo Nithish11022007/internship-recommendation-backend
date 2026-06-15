@@ -1,0 +1,19 @@
+model Internship {
+  id             String           @id @default(cuid())
+  title          String
+  company        String
+  description    String           @db.Text
+  location       String
+  salaryRange    String?
+  requiredSkills String[]
+  tags           String[]
+  logoColor      String           @default("#B8502E")
+  logoText       String
+  deadline       DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  recommendations Recommendation[]
+  applications    ApplicationTracker[]
+  deadlines       DeadlineAlert[]
+}

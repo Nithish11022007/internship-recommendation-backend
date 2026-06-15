@@ -1,17 +1,18 @@
 import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
-import express from "express";
+import express, { Express } from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 import { HTTP_STATUS } from "@/constants/http-status.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
+import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
 import { notFoundMiddleware } from "@/middleware/not-found-middleware.js";
 import { auth } from "@/providers/auth.js";
 import { AppError } from "@/utils/app-error.js";
 
-const app = express();
+const app: Express = express();
 
 app.use(express.json());
 
@@ -56,6 +57,7 @@ app.get("/me", authMiddleware, (req, res) => {
 });
 
 app.use("/health", healthRouter);
+app.use("/api/jobs", jobsRouter);
 
 app.use(notFoundMiddleware);
 

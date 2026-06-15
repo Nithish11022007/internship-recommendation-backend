@@ -16,4 +16,10 @@ model User {
   sessions Session[]
 
   accounts Account[]
+
+  resumes Resume[]
+
+  applications ApplicationTracker[]
+
+  alerts Alert[]
 }
