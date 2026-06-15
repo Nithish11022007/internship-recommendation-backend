@@ -142,7 +142,47 @@ def scrape_skill_india_opportunities(search_keyword="developer"):
     except Exception as e:
         print(f"[Skill India] Scraping error: {e}")
         return []
-
+def scrape_linkedin_guest_jobs(keyword="software engineer intern", location="India"):
+    """Scrapes LinkedIn guest page without auth blocks."""
+    print(f"[LinkedIn] Fetching guest listings for {keyword} in {location}...")
+    url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={keyword}&location={location}&start=0"
+    
+    try:
+        response = requests.get(url, headers=get_headers(), timeout=15)
+        if response.status_code != 200:
+            print(f"[LinkedIn] Guest endpoint blocked or failed (HTTP {response.status_code})")
+            return []
+            
+        soup = BeautifulSoup(response.text, 'html.parser')
+        cards = soup.find_all('li')
+        
+        jobs = []
+        for card in cards:
+            title_el = card.find('h3', class_='base-search-card__title')
+            company_el = card.find('a', class_='hidden-nested-link') or card.find('h4', class_='base-search-card__subtitle')
+            loc_el = card.find('span', class_='job-search-card__location')
+            link_el = card.find('a', class_='base-card__full-link')
+            
+            title = title_el.get_text().strip() if title_el else ""
+            company = company_el.get_text().strip() if company_el else ""
+            location_str = loc_el.get_text().strip() if loc_el else "Remote"
+            detail_url = link_el['href'] if link_el else ""
+            
+            if not title or not company:
+                continue
+                
+            jobs.append({
+                "title": title,
+                "company": company,
+                "detail_url": detail_url,
+                "location": location_str,
+                "source": "LinkedIn"
+            })
+            
+        return jobs
+    except Exception as e:
+        print(f"[LinkedIn] Scraping error: {e}")
+        return []
 def fetch_and_parse_job_details(job):
     """Fetches details from job URL and formats the payload for ingestion."""
     url = job["detail_url"]
@@ -279,6 +319,13 @@ def run_scraper_orchestrator():
         all_jobs.extend(skill_india_jobs)
     except Exception as e:
         print(f"Failed during Skill India crawling: {e}")
+
+    # Scrape LinkedIn guest
+    try:
+        linkedin_jobs = scrape_linkedin_guest_jobs("software engineer intern", "India")
+        all_jobs.extend(linkedin_jobs)
+    except Exception as e:
+        print(f"Failed during LinkedIn crawling: {e}")
 
     # Fallback to local mockup data if crawling returned empty list
     if not all_jobs:
