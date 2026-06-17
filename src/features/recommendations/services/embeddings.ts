@@ -2,11 +2,9 @@ import { OpenAIEmbeddings } from "@langchain/openai";
 
 export const embeddings = new OpenAIEmbeddings({
   model: "text-embedding-3-small",
-  apiKey: process.env.OPENAI_API_KEY,
+  openAIApiKey: process.env.OPENAI_API_KEY,
 });
 
 export async function createEmbedding(text: string) {
   return embeddings.embedQuery(text);
 }
-
-
