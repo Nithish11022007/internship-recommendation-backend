@@ -1,11 +1,15 @@
 import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
-import express, { Express } from "express";
+import express, { type Express } from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+
 import { HTTP_STATUS } from "@/constants/http-status.js";
+import alertsRouter from "@/features/alerts/routes/alerts-routes.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
 import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
+import resumeRouter from "@/features/resume/routes/resume-routes.js";
+import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
 import { notFoundMiddleware } from "@/middleware/not-found-middleware.js";
@@ -41,6 +45,7 @@ app.get("/test", (_req, res) => {
 app.get("/error", (_req, _res) => {
   throw new AppError("Test error", 400);
 });
+
 app.get("/protected", authMiddleware, (req, res) => {
   res.json({
     success: true,
@@ -56,8 +61,12 @@ app.get("/me", authMiddleware, (req, res) => {
   });
 });
 
+// Feature routers
 app.use("/health", healthRouter);
 app.use("/api/jobs", jobsRouter);
+app.use("/api/resume", resumeRouter);
+app.use("/api/tracker", trackerRouter);
+app.use("/api/alerts", alertsRouter);
 
 app.use(notFoundMiddleware);
 

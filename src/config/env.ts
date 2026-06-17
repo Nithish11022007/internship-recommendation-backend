@@ -13,19 +13,21 @@ const envSchema = z.object({
 
   BETTER_AUTH_URL: z.url(),
 
-  //   OPENAI_API_KEY:
-  //     z.string(),
-
-  //   GROQ_API_KEY:
-  //     z.string(),
-
-  //   OPENAI_MODEL:
-  //     z.string(),
-
   CLIENT_URL: z.url(),
 
-  //   MAX_FILE_SIZE:
-  //     z.coerce.number(),
+  // Redis — BullMQ
+  REDIS_URL: z.string().min(1),
+
+  // SMTP — Nodemailer
+  SMTP_HOST: z.string().min(1),
+
+  SMTP_PORT: z.coerce.number().default(587),
+
+  SMTP_USER: z.string().min(1),
+
+  SMTP_PASS: z.string().min(1),
+
+  SMTP_FROM: z.string().email(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
