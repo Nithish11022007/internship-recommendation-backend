@@ -46,26 +46,28 @@ export const uploadResume = async (
     .relative(process.cwd(), file.path)
     .replace(/\\/g, "/");
 
-  const resume = await prisma.resume.create({
-    data: {
-      userId,
-      fileName: file.originalname,
-      fileUrl: relativeUrl,
-      rawText,
-      extractedSkills: parsedResume.extractedSkills,
-      experienceJson: parsedResume.experience,
-      educationJson: parsedResume.education,
-    },
-    select: {
-      id: true,
-      userId: true,
-      fileName: true,
-      fileUrl: true,
-      rawText: true,
-      extractedSkills: true,
-      createdAt: true,
-    },
-  });
+const resume = await prisma.resume.create({
+  data: {
+    userId,
+    fileName: file.originalname,
+    fileUrl: relativeUrl,
+    rawText,
+
+    extractedSkills: parsedResume.extractedSkills,
+    projectsJson: parsedResume.projects,
+    experienceJson: parsedResume.experience,
+    educationJson: parsedResume.education,
+  },
+  select: {
+    id: true,
+    userId: true,
+    fileName: true,
+    fileUrl: true,
+    rawText: true,
+    extractedSkills: true,
+    createdAt: true,
+  },
+});
 
   return resume;
 };

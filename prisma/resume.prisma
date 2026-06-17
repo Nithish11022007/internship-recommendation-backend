@@ -1,14 +1,19 @@
 model Resume {
-  id             String           @id @default(cuid())
-  userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fileName       String
-  fileUrl        String?
-  rawText        String           @db.Text
-  extractedSkills String[]
-  experienceJson Json?
-  educationJson  Json?
-  createdAt      DateTime         @default(now())
-  
-  recommendations Recommendation[]
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fileName         String
+  fileUrl          String?
+  rawText          String           @db.Text
+
+  extractedSkills  String[]
+
+  projectsJson     Json?
+  experienceJson   Json?
+  educationJson    Json?
+
+  createdAt        DateTime         @default(now())
+
+  recommendations  Recommendation[]
 }
