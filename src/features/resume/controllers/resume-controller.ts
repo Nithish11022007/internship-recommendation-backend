@@ -1,22 +1,73 @@
-import type { Request, Response } from "express";
-import { parseResumePDF } from "../services/resume-parser.js";
+import type { NextFunction, Request, Response } from "express";
 
-export const parseResume = async (req: Request, res: Response) => {
+import { HTTP_STATUS } from "@/constants/http-status.js";
+import { AppError } from "@/utils/app-error.js";
+
+import { uploadResumeSchema } from "../schemas/upload-schema.js";
+import { getUserResumes, uploadResume } from "../services/resume-service.js";
+
+export const uploadResumeController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const { text } = req.body;
+    if (!req.user) {
+      res.status(HTTP_STATUS.UNAUTHORIZED).json({
+        success: false,
+        message: "Unauthorized",
+      });
+      return;
+    }
 
-    const result = await parseResumePDF(
-      Buffer.from(text, "utf-8"),
-    );
+    if (!req.file) {
+      throw new AppError("No file uploaded", HTTP_STATUS.BAD_REQUEST);
+    }
 
-    res.json({
+    const validation = uploadResumeSchema.safeParse({
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+      originalname: req.file.originalname,
+    });
+
+    if (!validation.success) {
+      const message = validation.error.issues.map((i) => i.message).join(", ");
+      throw new AppError(message, HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const resume = await uploadResume(req.user.id, req.file);
+
+    res.status(HTTP_STATUS.CREATED).json({
       success: true,
-      data: result,
+      message: "Resume uploaded successfully",
+      data: resume,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
+    next(error);
+  }
+};
+
+export const getUserResumesController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(HTTP_STATUS.UNAUTHORIZED).json({
+        success: false,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    const resumes = await getUserResumes(req.user.id);
+
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      data: resumes,
     });
+  } catch (error) {
+    next(error);
   }
 };
