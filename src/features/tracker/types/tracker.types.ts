@@ -1,11 +1,21 @@
-import type { ApplicationStatus, ApplicationTracker, Internship } from "@prisma/client";
+import type {
+  ApplicationStatus,
+  ApplicationTracker,
+  Internship,
+} from "@prisma/client";
 
 export type { ApplicationStatus };
 
 export type TrackerEntry = ApplicationTracker & {
   internship: Pick<
     Internship,
-    "id" | "title" | "company" | "location" | "deadline" | "logoColor" | "logoText"
+    | "id"
+    | "title"
+    | "company"
+    | "location"
+    | "deadline"
+    | "logoColor"
+    | "logoText"
   >;
 };
 

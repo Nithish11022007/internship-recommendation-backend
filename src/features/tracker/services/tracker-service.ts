@@ -4,7 +4,10 @@ import { prisma } from "@/database/prisma.js";
 import { emailQueue } from "@/providers/queues.js";
 import { AppError } from "@/utils/app-error.js";
 
-import type { StatusChangeJobData, TrackerEntry } from "../types/tracker.types.js";
+import type {
+  StatusChangeJobData,
+  TrackerEntry,
+} from "../types/tracker.types.js";
 
 const INTERNSHIP_SELECT = {
   id: true,
@@ -49,10 +52,7 @@ export const applyToInternship = async (
   });
 
   if (existing) {
-    throw new AppError(
-      "You have already applied to this internship",
-      409,
-    );
+    throw new AppError("You have already applied to this internship", 409);
   }
 
   const tracker = await prisma.applicationTracker.create({

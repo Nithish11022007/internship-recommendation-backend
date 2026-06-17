@@ -1,8 +1,8 @@
 import cron from "node-cron";
 
 import { prisma } from "@/database/prisma.js";
-import { reminderQueue } from "@/providers/queues.js";
 import { createDeadlineAlertForUsers } from "@/features/alerts/services/alerts-service.js";
+import { reminderQueue } from "@/providers/queues.js";
 
 const DAYS_AHEAD = 3;
 

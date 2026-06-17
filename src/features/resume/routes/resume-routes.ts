@@ -1,16 +1,18 @@
+import fs from "node:fs";
 import path from "node:path";
-
 import { Router } from "express";
 import multer from "multer";
-
 import { authMiddleware } from "@/middleware/auth-middleware.js";
-
 import {
   getUserResumesController,
   uploadResumeController,
 } from "../controllers/resume-controller.js";
 
 const UPLOAD_DIR = path.resolve(process.cwd(), "uploads/resumes");
+
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {

@@ -1,10 +1,8 @@
 import { Worker } from "bullmq";
-
-import { getRedisClient } from "@/config/redis.js";
 import { env } from "@/config/env.js";
-import { emailTransporter } from "@/providers/email.js";
-
+import { getRedisClient } from "@/config/redis.js";
 import type { StatusChangeJobData } from "@/features/tracker/types/tracker.types.js";
+import { emailTransporter } from "@/providers/email.js";
 
 interface DeadlineReminderJobData {
   userId: string;
@@ -21,12 +19,7 @@ const connection = getRedisClient();
 const emailWorker = new Worker<StatusChangeJobData>(
   "emailQueue",
   async (job) => {
-    const {
-      internshipTitle,
-      userEmail,
-      oldStatus,
-      newStatus,
-    } = job.data;
+    const { internshipTitle, userEmail, oldStatus, newStatus } = job.data;
 
     const isNewApplication = oldStatus === newStatus && newStatus === "APPLIED";
 
@@ -59,13 +52,8 @@ const emailWorker = new Worker<StatusChangeJobData>(
 const reminderWorker = new Worker<DeadlineReminderJobData>(
   "reminderQueue",
   async (job) => {
-    const {
-      userEmail,
-      internshipTitle,
-      company,
-      deadline,
-      daysLeft,
-    } = job.data;
+    const { userEmail, internshipTitle, company, deadline, daysLeft } =
+      job.data;
 
     const subject = `⏰ Deadline reminder — ${internshipTitle} (${daysLeft} day${daysLeft === 1 ? "" : "s"} left)`;
 
