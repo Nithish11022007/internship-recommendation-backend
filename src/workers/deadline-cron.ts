@@ -2,7 +2,7 @@ import cron from "node-cron";
 
 import { prisma } from "@/database/prisma.js";
 import { createDeadlineAlertForUsers } from "@/features/alerts/services/alerts-service.js";
-import { reminderQueue } from "@/providers/queues.js";
+import { sendDeadlineReminderEmail } from "@/providers/email.js";
 
 const DAYS_AHEAD = 3;
 
@@ -79,24 +79,17 @@ const runDeadlineCheck = async (): Promise<void> => {
       daysLeft,
     );
 
-    // 3. Queue email reminders for all applicants
+    // 3. Send email reminders for all applicants directly (non-blocking)
     for (const application of internship.applications) {
       const { user } = application;
 
-      await reminderQueue.add(
-        `deadline-reminder-${internship.id}-${user.id}`,
-        {
-          userId: user.id,
-          userEmail: user.email,
-          internshipTitle: internship.title,
-          company: internship.company,
-          deadline: deadline.toISOString(),
-          daysLeft,
-        },
-        {
-          jobId: `deadline-${internship.id}-${user.id}-${now.toDateString()}`,
-        },
-      );
+      sendDeadlineReminderEmail({
+        userEmail: user.email,
+        internshipTitle: internship.title,
+        company: internship.company,
+        deadline: deadline.toISOString(),
+        daysLeft,
+      }).catch((err) => console.error("❌ Email reminder error:", err));
     }
 
     // 4. Mark the DeadlineAlert as sent

@@ -15,9 +15,6 @@ const envSchema = z.object({
 
   CLIENT_URL: z.url(),
 
-  // Redis — BullMQ
-  REDIS_URL: z.string().min(1),
-
   // SMTP — Nodemailer
   SMTP_HOST: z.string().min(1),
 

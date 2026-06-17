@@ -40,7 +40,7 @@ export const ingestJobs = async (
       process.env.API_SECRET_KEY || "your_api_ingest_secret_token"
     ).replace(/['"]/g, "");
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!authHeader?.startsWith("Bearer ")) {
       throw new AppError(
         "Unauthorized - Missing token",
         HTTP_STATUS.UNAUTHORIZED,

@@ -1,13 +1,10 @@
 import type { ApplicationStatus } from "@prisma/client";
 
 import { prisma } from "@/database/prisma.js";
-import { emailQueue } from "@/providers/queues.js";
+import { sendEmailNotification } from "@/providers/email.js";
 import { AppError } from "@/utils/app-error.js";
 
-import type {
-  StatusChangeJobData,
-  TrackerEntry,
-} from "../types/tracker.types.js";
+import type { TrackerEntry } from "../types/tracker.types.js";
 
 const INTERNSHIP_SELECT = {
   id: true,
@@ -70,15 +67,13 @@ export const applyToInternship = async (
     },
   });
 
-  // Queue a confirmation email
-  await emailQueue.add("status-change", {
-    trackerId: tracker.id,
-    userId,
+  // Send a confirmation email directly (non-blocking)
+  sendEmailNotification({
     internshipTitle: internship.title,
     userEmail,
     oldStatus: "APPLIED",
     newStatus: "APPLIED",
-  } satisfies StatusChangeJobData);
+  }).catch((err) => console.error("❌ Email notification error:", err));
 
   return tracker;
 };
@@ -118,15 +113,13 @@ export const updateApplicationStatus = async (
     },
   });
 
-  // Queue a status-change email
-  await emailQueue.add("status-change", {
-    trackerId,
-    userId,
+  // Send a status-change email directly (non-blocking)
+  sendEmailNotification({
     internshipTitle: existing.internship.title,
     userEmail,
     oldStatus,
     newStatus,
-  } satisfies StatusChangeJobData);
+  }).catch((err) => console.error("❌ Email notification error:", err));
 
   return updated;
 };
