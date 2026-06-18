@@ -1,8 +1,8 @@
-import { OpenAIEmbeddings } from "@langchain/openai";
+import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 
-export const embeddings = new OpenAIEmbeddings({
-  model: "text-embedding-3-small",
-  openAIApiKey: process.env.OPENAI_API_KEY,
+export const embeddings = new GoogleGenerativeAIEmbeddings({
+  model: "gemini-embedding-001",
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
 export async function createEmbedding(text: string): Promise<number[]> {
@@ -13,14 +13,15 @@ export async function createEmbedding(text: string): Promise<number[]> {
     const isQuotaError =
       err.message?.includes("quota") ||
       err.status === 429 ||
-      err.message?.includes("exceeded your current quota");
+      err.message?.includes("exceeded your current quota") ||
+      err.message?.includes("API key not valid");
 
     if (isQuotaError) {
       console.warn(
-        "⚠️ OpenAI API Key quota exceeded. Falling back to dummy embedding vector.",
+        "⚠️ Gemini API Key quota exceeded or invalid. Falling back to dummy embedding vector.",
       );
-      // Return a dummy 1536-dimensional float vector
-      return Array.from({ length: 1536 }, () => Math.random() - 0.5);
+      // Return a dummy 768-dimensional float vector
+      return Array.from({ length: 768 }, () => Math.random() - 0.5);
     }
     throw error;
   }

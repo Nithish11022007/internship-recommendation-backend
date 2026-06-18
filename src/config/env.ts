@@ -25,6 +25,10 @@ const envSchema = z.object({
   SMTP_PASS: z.string().min(1),
 
   SMTP_FROM: z.string().email(),
+
+  GEMINI_API_KEY: z.string().min(1),
+
+  GROQ_API_KEY: z.string().min(1),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
