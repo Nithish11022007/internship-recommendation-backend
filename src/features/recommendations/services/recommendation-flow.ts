@@ -1,0 +1,144 @@
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { prisma } from "@/database/prisma.js";
+import { parseResumePDF } from "@/features/resume/services/resume-parser.js";
+import { createEmbedding } from "./embeddings.js";
+import { matchInternship } from "./internship-matcher.js";
+
+interface MatchedInternship {
+  id: string;
+  title: string;
+  company: string;
+  description: string;
+  location: string;
+  requiredSkills: string[];
+}
+
+// Define the LangGraph State Annotation
+export const RecommendationStateAnnotation = Annotation.Root({
+  userId: Annotation<string>,
+  fileName: Annotation<string>,
+  fileUrl: Annotation<string | null>,
+  rawText: Annotation<string>,
+  resumeId: Annotation<string>,
+  extractedSkills: Annotation<string[]>,
+  projects: Annotation<unknown[]>,
+  matchedInternships: Annotation<MatchedInternship[]>,
+  recommendations: Annotation<unknown[]>,
+});
+
+// Node 1: Parse the resume using Groq LLM and store it in the database
+async function parseResumeNode(
+  state: typeof RecommendationStateAnnotation.State,
+) {
+  const parsedResume = await parseResumePDF(
+    Buffer.from(state.rawText, "utf-8"),
+  );
+
+  const resume = await prisma.resume.create({
+    data: {
+      userId: state.userId,
+      fileName: state.fileName,
+      fileUrl: state.fileUrl,
+      rawText: state.rawText,
+      extractedSkills: parsedResume.extractedSkills || [],
+      projectsJson: parsedResume.projects || [],
+      experienceJson: parsedResume.experience || [],
+      educationJson: parsedResume.education || [],
+    },
+  });
+
+  return {
+    resumeId: resume.id,
+    extractedSkills: parsedResume.extractedSkills || [],
+    projects: parsedResume.projects || [],
+  };
+}
+
+// Node 2: Retrieve the top 10 relevant internships using pgvector cosine similarity search
+async function searchVectorMatchesNode(
+  state: typeof RecommendationStateAnnotation.State,
+) {
+  const profileDescription = `Candidate technical skills: ${state.extractedSkills.join(", ")}`;
+  const userEmbedding = await createEmbedding(profileDescription);
+  const embeddingString = `[${userEmbedding.join(",")}]`;
+
+  // Query database using cosine distance operator (<=>) on the embedding column
+  const matches = (await prisma.$queryRaw`
+    SELECT 
+      id, 
+      title, 
+      company, 
+      description,
+      location, 
+      "requiredSkills"
+    FROM "Internship"
+    WHERE embedding IS NOT NULL
+    ORDER BY embedding <=> ${embeddingString}::vector ASC
+    LIMIT 10;
+  `) as MatchedInternship[];
+
+  return {
+    matchedInternships: matches,
+  };
+}
+
+// Node 3: Match the parsed profile against the top 10 internships using Groq LLM (Agent 2)
+async function matchInternshipsNode(
+  state: typeof RecommendationStateAnnotation.State,
+) {
+  const recommendations = [];
+
+  for (const internship of state.matchedInternships) {
+    try {
+      const matchResult = await matchInternship({
+        resumeSkills: state.extractedSkills,
+        projects: state.projects,
+        internshipTitle: internship.title,
+        internshipDescription: internship.description,
+        requiredSkills: internship.requiredSkills || [],
+      });
+
+      const rec = await prisma.recommendation.upsert({
+        where: {
+          resumeId_internshipId: {
+            resumeId: state.resumeId,
+            internshipId: internship.id,
+          },
+        },
+        update: {
+          matchScore: matchResult.matchScore,
+          skillGaps: matchResult.skillGaps,
+          learningPaths: matchResult.learningPaths,
+        },
+        create: {
+          resumeId: state.resumeId,
+          internshipId: internship.id,
+          matchScore: matchResult.matchScore,
+          skillGaps: matchResult.skillGaps,
+          learningPaths: matchResult.learningPaths,
+        },
+      });
+
+      recommendations.push(rec);
+    } catch (error) {
+      console.error(`Error matching internship ${internship.id}:`, error);
+    }
+  }
+
+  return {
+    recommendations,
+  };
+}
+
+// Build the LangGraph State Graph workflow
+const workflow = new StateGraph(RecommendationStateAnnotation)
+  .addNode("parseResume", parseResumeNode)
+  .addNode("searchVectorMatches", searchVectorMatchesNode)
+  .addNode("matchInternships", matchInternshipsNode)
+  .addEdge(START, "parseResume")
+  .addEdge("parseResume", "searchVectorMatches")
+  .addEdge("searchVectorMatches", "matchInternships")
+  .addEdge("matchInternships", END);
+
+// Compile the workflow
+export const recommendationPipeline = workflow.compile();

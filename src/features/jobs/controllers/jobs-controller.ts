@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { HTTP_STATUS } from "@/constants/http-status.js";
 import { prisma } from "@/database/prisma.js";
+import { createEmbedding } from "@/features/recommendations/services/embeddings.js";
 import { AppError } from "@/utils/app-error.js";
 
 // Validation schema for single job ingestion
@@ -73,6 +74,11 @@ export const ingestJobs = async (
     // 3. Upsert or Batch Insert into Database
     let insertedCount = 0;
     for (const job of jobsToInsert) {
+      // Generate embedding for internship details
+      const jobDescription = `${job.title} at ${job.company}. Required skills: ${job.requiredSkills.join(", ")}. Description: ${job.description}`;
+      const jobEmbedding = await createEmbedding(jobDescription);
+      const embeddingString = `[${jobEmbedding.join(",")}]`;
+
       // Find if an internship at the same company with the same title already exists
       const existingJob = await prisma.internship.findFirst({
         where: {
@@ -81,9 +87,11 @@ export const ingestJobs = async (
         },
       });
 
+      let jobId = "";
+
       if (existingJob) {
         // Update existing job details
-        await prisma.internship.update({
+        const updatedJob = await prisma.internship.update({
           where: { id: existingJob.id },
           data: {
             description: job.description,
@@ -96,9 +104,10 @@ export const ingestJobs = async (
             deadline: job.deadline,
           },
         });
+        jobId = updatedJob.id;
       } else {
         // Create new internship
-        await prisma.internship.create({
+        const createdJob = await prisma.internship.create({
           data: {
             title: job.title,
             company: job.company,
@@ -112,7 +121,16 @@ export const ingestJobs = async (
             deadline: job.deadline,
           },
         });
+        jobId = createdJob.id;
       }
+
+      // Update vector embedding column using raw SQL
+      await prisma.$executeRaw`
+        UPDATE "Internship" 
+        SET embedding = ${embeddingString}::vector 
+        WHERE id = ${jobId};
+      `;
+
       insertedCount++;
     }
 

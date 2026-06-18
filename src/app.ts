@@ -8,6 +8,7 @@ import { HTTP_STATUS } from "@/constants/http-status.js";
 import alertsRouter from "@/features/alerts/routes/alerts-routes.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
 import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
+import recommendationsRouter from "@/features/recommendations/routes/recommendations-routes.js";
 import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
 
@@ -69,6 +70,7 @@ app.use("/api/resume", resumeRouter);
 
 app.use("/api/tracker", trackerRouter);
 app.use("/api/alerts", alertsRouter);
+app.use("/api/recommendations", recommendationsRouter);
 
 app.use(notFoundMiddleware);
 

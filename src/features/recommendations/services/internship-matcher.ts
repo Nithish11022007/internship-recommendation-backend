@@ -17,17 +17,14 @@ export type InternshipMatcherInput = {
   requiredSkills: string[];
 };
 
-export async function matchInternship(
-  input: InternshipMatcherInput,
-) {
+export async function matchInternship(input: InternshipMatcherInput) {
   const model = new ChatGroq({
     model: "llama-3.3-70b-versatile",
     temperature: 0.1,
     apiKey: process.env.GROQ_API_KEY,
   });
 
-  const structuredLlm =
-    model.withStructuredOutput(matcherSchema);
+  const structuredLlm = model.withStructuredOutput(matcherSchema);
 
   const response = await structuredLlm.invoke([
     {
