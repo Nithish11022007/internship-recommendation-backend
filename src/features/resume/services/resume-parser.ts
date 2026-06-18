@@ -1,4 +1,4 @@
-import { ChatOpenAI } from "@langchain/openai";
+import { ChatGroq } from "@langchain/groq";
 import { z } from "zod";
 
 const resumeParserSchema = z.object({
@@ -39,10 +39,10 @@ export async function parseResumePDF(pdfBuffer: Buffer) {
   const parsedPdf = {
     text: pdfBuffer.toString(),
   };
-  const model = new ChatOpenAI({
-    model: "gpt-4o-mini",
+  const model = new ChatGroq({
+    model: "llama-3.3-70b-versatile",
     temperature: 0.1,
-    openAIApiKey: process.env.OPENAI_API_KEY,
+    apiKey: process.env.GROQ_API_KEY,
   });
   const structuredLlm = model.withStructuredOutput(resumeParserSchema);
 
