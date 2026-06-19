@@ -4,6 +4,7 @@ import express, { type Express } from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 
+import { env } from "@/config/env.js";
 import { HTTP_STATUS } from "@/constants/http-status.js";
 import alertsRouter from "@/features/alerts/routes/alerts-routes.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
@@ -22,7 +23,12 @@ const app: Express = express();
 
 app.use(express.json());
 
-app.use(cors());
+app.use(
+  cors({
+    origin: env.CLIENT_URL,
+    credentials: true,
+  }),
+);
 
 app.use(helmet());
 
