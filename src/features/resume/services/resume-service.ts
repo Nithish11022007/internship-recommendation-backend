@@ -2,10 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { PDFParse } from "pdf-parse";
-
 import { prisma } from "@/database/prisma.js";
+import { recommendationPipeline } from "@/features/recommendations/services/recommendation-flow.js";
 import { AppError } from "@/utils/app-error.js";
-
 import type { ResumeUploadResult } from "../types/resume.types.js";
 
 const PDF_MIME = "application/pdf";
@@ -45,14 +44,16 @@ export const uploadResume = async (
     .relative(process.cwd(), file.path)
     .replace(/\\/g, "/");
 
-  const resume = await prisma.resume.create({
-    data: {
-      userId,
-      fileName: file.originalname,
-      fileUrl: relativeUrl,
-      rawText,
-      extractedSkills: [],
-    },
+  // Invoke the LangGraph pipeline
+  const result = await recommendationPipeline.invoke({
+    userId,
+    fileName: file.originalname,
+    fileUrl: relativeUrl,
+    rawText,
+  });
+
+  const resume = await prisma.resume.findUniqueOrThrow({
+    where: { id: result.resumeId },
     select: {
       id: true,
       userId: true,

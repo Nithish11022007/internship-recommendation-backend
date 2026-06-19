@@ -16,15 +16,19 @@ const envSchema = z.object({
   CLIENT_URL: z.url(),
 
   // SMTP — Nodemailer
-  SMTP_HOST: z.string().min(1),
+  SMTP_HOST: z.string().trim().min(1),
 
   SMTP_PORT: z.coerce.number().default(587),
 
-  SMTP_USER: z.string().min(1),
+  SMTP_USER: z.string().trim().min(1),
 
-  SMTP_PASS: z.string().min(1),
+  SMTP_PASS: z.string().trim().min(1),
 
-  SMTP_FROM: z.string().email(),
+  SMTP_FROM: z.string().trim().email(),
+
+  GEMINI_API_KEY: z.string().trim().min(1),
+
+  GROQ_API_KEY: z.string().trim().min(1),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
