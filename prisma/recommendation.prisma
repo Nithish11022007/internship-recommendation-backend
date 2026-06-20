@@ -1,13 +1,18 @@
 model Recommendation {
-  id            String      @id @default(cuid())
-  resumeId      String
-  resume        Resume      @relation(fields: [resumeId], references: [id], onDelete: Cascade)
-  internshipId  String
-  internship    Internship  @relation(fields: [internshipId], references: [id], onDelete: Cascade)
-  matchScore    Float       // Match score percentage
-  skillGaps     String[]
-  learningPaths String[]
-  createdAt     DateTime    @default(now())
+  id             String      @id @default(cuid())
+  resumeId       String
+  resume         Resume      @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  internshipId   String
+  internship     Internship  @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  matchScore     Float
+  matchedSkills  String[]
+  skillGaps      String[]
+  learningPaths  String[]
+  emailSent      Boolean     @default(false)
+  notificationSent Boolean   @default(false)
+  createdAt      DateTime    @default(now())
+
+  alerts Alert[]
 
   @@unique([resumeId, internshipId])
 }

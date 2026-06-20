@@ -1,7 +1,7 @@
 import cron from "node-cron";
 
 import { prisma } from "@/database/prisma.js";
-import { reminderQueue } from "@/providers/queues.js";
+import { deadlineReminderQueue } from "@/providers/queues.js";
 import { createDeadlineAlertForUsers } from "@/features/alerts/services/alerts-service.js";
 
 const DAYS_AHEAD = 3;
@@ -83,7 +83,7 @@ const runDeadlineCheck = async (): Promise<void> => {
     for (const application of internship.applications) {
       const { user } = application;
 
-      await reminderQueue.add(
+      await deadlineReminderQueue.add(
         `deadline-reminder-${internship.id}-${user.id}`,
         {
           userId: user.id,

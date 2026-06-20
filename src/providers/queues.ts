@@ -4,7 +4,20 @@ import { getRedisClient } from "@/config/redis.js";
 
 const connection = getRedisClient();
 
-export const reminderQueue = new Queue("reminderQueue", {
+export const recommendationEmailQueue = new Queue("recommendationEmailQueue", {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 3000,
+    },
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 200 },
+  },
+});
+
+export const deadlineReminderQueue = new Queue("deadlineReminderQueue", {
   connection,
   defaultJobOptions: {
     attempts: 3,
@@ -30,4 +43,6 @@ export const emailQueue = new Queue("emailQueue", {
   },
 });
 
-console.log("📬 BullMQ queues initialized: reminderQueue, emailQueue");
+console.log(
+  "📬 BullMQ queues initialized: recommendationEmailQueue, deadlineReminderQueue, emailQueue",
+);
