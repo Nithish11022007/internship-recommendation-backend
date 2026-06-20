@@ -7,7 +7,7 @@ let redisClient: Redis | null = null;
 export const getRedisClient = (): Redis => {
   if (!redisClient) {
     redisClient = new Redis(env.REDIS_URL, {
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: null,
       enableReadyCheck: true,
     });
   }
