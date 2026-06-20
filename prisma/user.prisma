@@ -7,6 +7,12 @@ model User {
 
   image String?
 
+  linkedinUrl String?
+  githubUrl String?
+  portfolioUrl String?
+  leetcodeUrl String?
+  location String?
+
   emailVerified Boolean @default(false)
 
   createdAt DateTime @default(now())

@@ -21,7 +21,17 @@ export const authMiddleware = async (
       throw new AppError("Unauthorized", HTTP_STATUS.UNAUTHORIZED);
     }
 
-    req.user = session.user;
+const fullUser = await prisma.user.findUnique({
+  where: {
+    id: session.user.id,
+  },
+});
+
+if (!fullUser) {
+  throw new AppError("Unauthorized", HTTP_STATUS.UNAUTHORIZED);
+}
+
+req.user = fullUser;
 
     next();
   } catch (error) {
