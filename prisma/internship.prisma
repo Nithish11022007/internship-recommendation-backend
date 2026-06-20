@@ -1,20 +1,23 @@
 model Internship {
-  id             String           @id @default(cuid())
-  title          String
-  company        String
-  description    String           @db.Text
-  location       String
-  salaryRange    String?
-  requiredSkills String[]
-  tags           String[]
-  logoColor      String           @default("#B8502E")
-  logoText       String
-  deadline       DateTime?
-  embedding      Unsupported("vector(3072)")?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  title             String
+  company           String
+  description       String           @db.Text
+  location          String
+  salaryRange       String?
+  requiredSkills    String[]
+  tags              String[]
+  logoColor         String           @default("#B8502E")
+  logoText          String
+  deadline          DateTime?
+  embedding         Unsupported("vector(3072)")?
+  sourcePlatform    String?
+  externalApplyLink String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   recommendations Recommendation[]
   applications    ApplicationTracker[]
   deadlines       DeadlineAlert[]
+  alerts          Alert[]
 }

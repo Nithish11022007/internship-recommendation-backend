@@ -26,9 +26,11 @@ const envSchema = z.object({
 
   SMTP_FROM: z.string().trim().email(),
 
-  GEMINI_API_KEY: z.string().trim().min(1),
+  REDIS_URL: z.string().trim().min(1).default("redis://localhost:6379"),
 
-  GROQ_API_KEY: z.string().trim().min(1),
+  GEMINI_API_KEY: z.string().trim().min(1).optional().default(""),
+
+  GROQ_API_KEY: z.string().trim().min(1).optional().default(""),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

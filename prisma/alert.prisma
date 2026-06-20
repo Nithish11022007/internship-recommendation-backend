@@ -1,17 +1,22 @@
 model DeadlineAlert {
-  id            String      @id @default(cuid())
-  internshipId  String
-  internship    Internship  @relation(fields: [internshipId], references: [id], onDelete: Cascade)
-  triggerTime   DateTime
-  sent          Boolean     @default(false)
-  createdAt     DateTime    @default(now())
+  id           String     @id @default(cuid())
+  internshipId String
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  triggerTime  DateTime
+  sent         Boolean    @default(false)
+  createdAt    DateTime   @default(now())
 }
 
 model Alert {
-  id            String      @id @default(cuid())
-  userId        String
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  text          String
-  unread        Boolean     @default(true)
-  createdAt     DateTime    @default(now())
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recommendationId String?
+  recommendation   Recommendation? @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  internshipId     String?
+  internship       Internship?    @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  matchScore       Float?
+  text             String
+  unread           Boolean        @default(true)
+  createdAt        DateTime       @default(now())
 }
