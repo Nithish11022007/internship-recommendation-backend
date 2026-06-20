@@ -14,6 +14,9 @@ const INTERNSHIP_SELECT = {
   deadline: true,
   logoColor: true,
   logoText: true,
+  salaryRange: true,
+  tags: true,
+  requiredSkills: true,
 } as const;
 
 export const getUserApplications = async (

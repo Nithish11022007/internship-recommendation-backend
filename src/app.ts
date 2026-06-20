@@ -12,6 +12,7 @@ import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
 import recommendationsRouter from "@/features/recommendations/routes/recommendations-routes.js";
 import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
+import authLocalRouter from "@/features/auth/routes/auth-local-routes.js";
 
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
@@ -62,7 +63,7 @@ app.get("/protected", authMiddleware, (req, res) => {
   });
 });
 
-app.get("/me", authMiddleware, (req, res) => {
+app.get("/api/me", authMiddleware, (req, res) => {
   res.json({
     success: true,
     user: req.user,
@@ -71,6 +72,7 @@ app.get("/me", authMiddleware, (req, res) => {
 
 // Feature routers
 app.use("/health", healthRouter);
+app.use("/api/local-auth", authLocalRouter);
 app.use("/api/jobs", jobsRouter);
 app.use("/api/resume", resumeRouter);
 

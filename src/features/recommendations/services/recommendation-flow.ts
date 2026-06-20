@@ -54,7 +54,7 @@ async function parseResumeNode(
   };
 }
 
-// Node 2: Retrieve the top 10 relevant internships using pgvector cosine similarity search
+// Node 2: Retrieve the top 10 relevant internships using pgvector cosine similarity search, mixing platforms
 async function searchVectorMatchesNode(
   state: typeof RecommendationStateAnnotation.State,
 ) {
@@ -70,25 +70,57 @@ async function searchVectorMatchesNode(
       company, 
       description,
       location, 
-      "requiredSkills"
+      "requiredSkills",
+      tags,
+      "salaryRange",
+      "logoColor",
+      "logoText"
     FROM "Internship"
     WHERE embedding IS NOT NULL
     ORDER BY embedding <=> ${embeddingString}::vector ASC
-    LIMIT 10;
-  `) as MatchedInternship[];
+    LIMIT 30;
+  `) as (MatchedInternship & { tags: string[] })[];
+
+  // Group matches by source to guarantee a diverse mix of platforms
+  const linkedin: typeof matches = [];
+  const internshala: typeof matches = [];
+  const skillIndia: typeof matches = [];
+  const fallback: typeof matches = [];
+
+  for (const match of matches) {
+    const tags = (match.tags || []).map((t) => t.toLowerCase());
+    if (tags.some((t) => t.includes("linkedin"))) {
+      linkedin.push(match);
+    } else if (tags.some((t) => t.includes("internshala"))) {
+      internshala.push(match);
+    } else if (tags.some((t) => t.includes("skill") || t.includes("scale") || t.includes("india"))) {
+      skillIndia.push(match);
+    } else {
+      fallback.push(match);
+    }
+  }
+
+  // Interleave different platforms to form the final balanced list (up to 10)
+  const mixed: typeof matches = [];
+  let i = 0;
+  while (mixed.length < 10 && (linkedin[i] || internshala[i] || skillIndia[i] || fallback[i])) {
+    if (linkedin[i] && mixed.length < 10) mixed.push(linkedin[i]);
+    if (internshala[i] && mixed.length < 10) mixed.push(internshala[i]);
+    if (skillIndia[i] && mixed.length < 10) mixed.push(skillIndia[i]);
+    if (fallback[i] && mixed.length < 10) mixed.push(fallback[i]);
+    i++;
+  }
 
   return {
-    matchedInternships: matches,
+    matchedInternships: mixed,
   };
 }
 
-// Node 3: Match the parsed profile against the top 10 internships using Groq LLM (Agent 2)
+// Node 3: Match the parsed profile against the mixed internships in parallel using Groq LLM (Agent 2)
 async function matchInternshipsNode(
   state: typeof RecommendationStateAnnotation.State,
 ) {
-  const recommendations = [];
-
-  for (const internship of state.matchedInternships) {
+  const promises = state.matchedInternships.map(async (internship) => {
     try {
       const matchResult = await matchInternship({
         resumeSkills: state.extractedSkills,
@@ -119,11 +151,15 @@ async function matchInternshipsNode(
         },
       });
 
-      recommendations.push(rec);
+      return rec;
     } catch (error) {
       console.error(`Error matching internship ${internship.id}:`, error);
+      return null;
     }
-  }
+  });
+
+  const results = await Promise.all(promises);
+  const recommendations = results.filter((r) => r !== null);
 
   return {
     recommendations,
