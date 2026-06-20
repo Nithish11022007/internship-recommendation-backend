@@ -12,10 +12,13 @@ model Internship {
   deadline       DateTime?
   applicationUrl String?
   embedding      Unsupported("vector(3072)")?
+  sourcePlatform    String?
+  externalApplyLink String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
   recommendations Recommendation[]
   applications    ApplicationTracker[]
   deadlines       DeadlineAlert[]
+  alerts          Alert[]
 }
