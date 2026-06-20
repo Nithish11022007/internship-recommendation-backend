@@ -17,7 +17,20 @@ export const auth = betterAuth({
     enabled: true,
   },
 
-  trustedOrigins: [env.CLIENT_URL, env.BETTER_AUTH_URL],
+  socialProviders: {
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
+  },
+
+  trustedOrigins: [
+    env.CLIENT_URL,
+    env.BETTER_AUTH_URL,
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175"
+  ],
 
   advanced: {
     useSecureCookies: env.NODE_ENV === "production",

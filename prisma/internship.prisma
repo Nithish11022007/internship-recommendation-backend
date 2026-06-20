@@ -10,6 +10,7 @@ model Internship {
   logoColor      String           @default("#B8502E")
   logoText       String
   deadline       DateTime?
+  applicationUrl String?
   embedding      Unsupported("vector(3072)")?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt

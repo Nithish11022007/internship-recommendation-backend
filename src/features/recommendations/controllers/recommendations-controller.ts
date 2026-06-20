@@ -46,6 +46,7 @@ export const getRecommendations = async (
             logoColor: true,
             logoText: true,
             deadline: true,
+            applicationUrl: true,
           },
         },
       },
