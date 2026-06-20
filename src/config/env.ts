@@ -31,6 +31,10 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().trim().min(1).optional().default(""),
 
   GROQ_API_KEY: z.string().trim().min(1).optional().default(""),
+
+  GOOGLE_CLIENT_ID: z.string().optional().default("mock-google-client-id"),
+
+  GOOGLE_CLIENT_SECRET: z.string().optional().default("mock-google-client-secret"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

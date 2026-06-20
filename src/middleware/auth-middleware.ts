@@ -18,21 +18,6 @@ export const authMiddleware = async (
     });
 
     if (!session) {
-      if (env.NODE_ENV === "development") {
-        // Fallback to a mock database user in development to allow end-to-end testing
-        let devUser = await prisma.user.findFirst();
-        if (!devUser) {
-          devUser = await prisma.user.create({
-            data: {
-              email: "dev-candidate@example.com",
-              name: "Dev Candidate",
-              emailVerified: true,
-            },
-          });
-        }
-        req.user = devUser;
-        return next();
-      }
       throw new AppError("Unauthorized", HTTP_STATUS.UNAUTHORIZED);
     }
 

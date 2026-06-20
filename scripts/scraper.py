@@ -263,7 +263,8 @@ def fetch_and_parse_job_details(job):
             "logoColor": random.choice(["#FF5A5F", "#635BFF", "#F24E1E", "#5E6AD2", "#B8502E", "#1D4ED8"]),
             "tags": [job["location"], job["source"], f"{len(required_skills)} Skills"],
             "salaryRange": get_random_stipend(job["source"]),
-            "deadline": None
+            "deadline": None,
+            "applicationUrl": job["detail_url"]
         }
     except Exception as e:
         print(f"Error fetching details for {job['title']} at {job['company']}: {e}")
@@ -318,7 +319,8 @@ def generate_fallback_mock(job):
         "logoColor": random.choice(["#FF5A5F", "#635BFF", "#F24E1E", "#5E6AD2", "#B8502E", "#1D4ED8"]),
         "tags": [job["location"], job["source"], "Internship"],
         "salaryRange": get_random_stipend(job["source"]),
-        "deadline": None
+        "deadline": None,
+        "applicationUrl": job["detail_url"]
     }
 
 def ingest_job_to_db(payload):
