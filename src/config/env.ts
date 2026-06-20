@@ -15,19 +15,22 @@ const envSchema = z.object({
 
   CLIENT_URL: z.url(),
 
-  // Redis — BullMQ
-  REDIS_URL: z.string().min(1),
-
   // SMTP — Nodemailer
-  SMTP_HOST: z.string().min(1),
+  SMTP_HOST: z.string().trim().min(1),
 
   SMTP_PORT: z.coerce.number().default(587),
 
-  SMTP_USER: z.string().min(1),
+  SMTP_USER: z.string().trim().min(1),
 
-  SMTP_PASS: z.string().min(1),
+  SMTP_PASS: z.string().trim().min(1),
 
-  SMTP_FROM: z.string().email(),
+  SMTP_FROM: z.string().trim().email(),
+
+  REDIS_URL: z.string().trim().min(1).default("redis://localhost:6379"),
+
+  GEMINI_API_KEY: z.string().trim().min(1).optional().default(""),
+
+  GROQ_API_KEY: z.string().trim().min(1).optional().default(""),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -4,12 +4,16 @@ import express, { type Express } from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 
+import { env } from "@/config/env.js";
 import { HTTP_STATUS } from "@/constants/http-status.js";
 import alertsRouter from "@/features/alerts/routes/alerts-routes.js";
 import healthRouter from "@/features/health/routes/health-routes.js";
 import jobsRouter from "@/features/jobs/routes/jobs-routes.js";
+import recommendationsRouter from "@/features/recommendations/routes/recommendations-routes.js";
 import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
+import authLocalRouter from "@/features/auth/routes/auth-local-routes.js";
+
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
 import { notFoundMiddleware } from "@/middleware/not-found-middleware.js";
@@ -20,7 +24,12 @@ const app: Express = express();
 
 app.use(express.json());
 
-app.use(cors());
+app.use(
+  cors({
+    origin: env.CLIENT_URL,
+    credentials: true,
+  }),
+);
 
 app.use(helmet());
 
@@ -54,7 +63,7 @@ app.get("/protected", authMiddleware, (req, res) => {
   });
 });
 
-app.get("/me", authMiddleware, (req, res) => {
+app.get("/api/me", authMiddleware, (req, res) => {
   res.json({
     success: true,
     user: req.user,
@@ -63,10 +72,13 @@ app.get("/me", authMiddleware, (req, res) => {
 
 // Feature routers
 app.use("/health", healthRouter);
+app.use("/api/local-auth", authLocalRouter);
 app.use("/api/jobs", jobsRouter);
 app.use("/api/resume", resumeRouter);
+
 app.use("/api/tracker", trackerRouter);
 app.use("/api/alerts", alertsRouter);
+app.use("/api/recommendations", recommendationsRouter);
 
 app.use(notFoundMiddleware);
 

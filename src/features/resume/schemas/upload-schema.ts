@@ -11,9 +11,7 @@ export const uploadResumeSchema = z.object({
   mimetype: z.enum(ALLOWED_MIME_TYPES, {
     error: "Only PDF and DOCX files are allowed",
   }),
-  size: z
-    .number()
-    .max(MAX_FILE_SIZE_BYTES, "File must not exceed 5 MB"),
+  size: z.number().max(MAX_FILE_SIZE_BYTES, "File must not exceed 5 MB"),
   originalname: z.string().min(1, "File name is required"),
 });
 

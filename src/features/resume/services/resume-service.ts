@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { PDFParse } from "pdf-parse";
 
+import { recommendationPipeline } from "@/features/recommendations/services/recommendation-flow.js";
 import { prisma } from "@/database/prisma.js";
 import { recommendationEmailQueue } from "@/providers/queues.js";
 import { AppError } from "@/utils/app-error.js";
@@ -273,16 +274,15 @@ export const uploadResume = async (
     .relative(process.cwd(), file.path)
     .replace(/\\/g, "/");
 
-  const extractedSkills = extractSkillsFromText(rawText);
+  const result = await recommendationPipeline.invoke({
+    userId,
+    fileName: file.originalname,
+    fileUrl: relativeUrl,
+    rawText,
+  });
 
-  const resume = await prisma.resume.create({
-    data: {
-      userId,
-      fileName: file.originalname,
-      fileUrl: relativeUrl,
-      rawText,
-      extractedSkills,
-    },
+  const resume = await prisma.resume.findUniqueOrThrow({
+    where: { id: result.resumeId },
     select: {
       id: true,
       userId: true,

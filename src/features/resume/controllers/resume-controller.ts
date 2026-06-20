@@ -31,9 +31,7 @@ export const uploadResumeController = async (
     });
 
     if (!validation.success) {
-      const message = validation.error.issues
-        .map((i) => i.message)
-        .join(", ");
+      const message = validation.error.issues.map((i) => i.message).join(", ");
       throw new AppError(message, HTTP_STATUS.BAD_REQUEST);
     }
 

@@ -1,7 +1,8 @@
-import type { Request, Response, NextFunction } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
-import { prisma } from "@/database/prisma.js";
 import { HTTP_STATUS } from "@/constants/http-status.js";
+import { prisma } from "@/database/prisma.js";
+import { createEmbedding } from "@/features/recommendations/services/embeddings.js";
 import { AppError } from "@/utils/app-error.js";
 
 // Validation schema for single job ingestion
@@ -15,7 +16,11 @@ const jobIngestSchema = z.object({
   tags: z.array(z.string()).default([]),
   logoColor: z.string().default("#B8502E"),
   logoText: z.string().min(1, "Logo text is required"),
-  deadline: z.string().optional().nullable().transform((val) => (val ? new Date(val) : null)),
+  deadline: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((val) => (val ? new Date(val) : null)),
 });
 
 // Supports single job object or array of jobs
@@ -24,19 +29,31 @@ const batchJobIngestSchema = z.union([
   z.array(jobIngestSchema),
 ]);
 
-export const ingestJobs = async (req: Request, res: Response, next: NextFunction) => {
+export const ingestJobs = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     // 1. Authorization API Secret Key Check
     const authHeader = req.headers.authorization;
-    const expectedToken = (process.env.API_SECRET_KEY || "your_api_ingest_secret_token").replace(/['"]/g, "");
+    const expectedToken = (
+      process.env.API_SECRET_KEY || "your_api_ingest_secret_token"
+    ).replace(/['"]/g, "");
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw new AppError("Unauthorized - Missing token", HTTP_STATUS.UNAUTHORIZED);
+    if (!authHeader?.startsWith("Bearer ")) {
+      throw new AppError(
+        "Unauthorized - Missing token",
+        HTTP_STATUS.UNAUTHORIZED,
+      );
     }
 
     const token = authHeader.split(" ")[1].replace(/['"]/g, "");
     if (token !== expectedToken) {
-      throw new AppError("Forbidden - Invalid API Secret Key", HTTP_STATUS.FORBIDDEN);
+      throw new AppError(
+        "Forbidden - Invalid API Secret Key",
+        HTTP_STATUS.FORBIDDEN,
+      );
     }
 
     // 2. Validate Payload
@@ -45,7 +62,10 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
       const errorDetails = parseResult.error.issues
         .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
         .join(", ");
-      throw new AppError(`Validation failed: ${errorDetails}`, HTTP_STATUS.BAD_REQUEST);
+      throw new AppError(
+        `Validation failed: ${errorDetails}`,
+        HTTP_STATUS.BAD_REQUEST,
+      );
     }
 
     const payload = parseResult.data;
@@ -54,6 +74,11 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
     // 3. Upsert or Batch Insert into Database
     let insertedCount = 0;
     for (const job of jobsToInsert) {
+      // Generate embedding for internship details
+      const jobDescription = `${job.title} at ${job.company}. Required skills: ${job.requiredSkills.join(", ")}. Description: ${job.description}`;
+      const jobEmbedding = await createEmbedding(jobDescription);
+      const embeddingString = `[${jobEmbedding.join(",")}]`;
+
       // Find if an internship at the same company with the same title already exists
       const existingJob = await prisma.internship.findFirst({
         where: {
@@ -62,9 +87,11 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
         },
       });
 
+      let jobId = "";
+
       if (existingJob) {
         // Update existing job details
-        await prisma.internship.update({
+        const updatedJob = await prisma.internship.update({
           where: { id: existingJob.id },
           data: {
             description: job.description,
@@ -77,9 +104,10 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
             deadline: job.deadline,
           },
         });
+        jobId = updatedJob.id;
       } else {
         // Create new internship
-        await prisma.internship.create({
+        const createdJob = await prisma.internship.create({
           data: {
             title: job.title,
             company: job.company,
@@ -93,7 +121,16 @@ export const ingestJobs = async (req: Request, res: Response, next: NextFunction
             deadline: job.deadline,
           },
         });
+        jobId = createdJob.id;
       }
+
+      // Update vector embedding column using raw SQL
+      await prisma.$executeRaw`
+        UPDATE "Internship" 
+        SET embedding = ${embeddingString}::vector 
+        WHERE id = ${jobId};
+      `;
+
       insertedCount++;
     }
 

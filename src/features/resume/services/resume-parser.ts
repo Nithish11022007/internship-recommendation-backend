@@ -1,0 +1,152 @@
+import { ChatGroq } from "@langchain/groq";
+import { z } from "zod";
+
+import { env } from "@/config/env.js";
+
+const resumeParserSchema = z.object({
+  extractedSkills: z.array(z.string()),
+
+  projects: z
+    .array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        technologies: z.array(z.string()),
+      }),
+    )
+    .default([]),
+
+  experience: z
+    .array(
+      z.object({
+        role: z.string(),
+        company: z.string(),
+        duration: z.string(),
+        description: z.string(),
+      }),
+    )
+    .default([]),
+
+  education: z
+    .array(
+      z.object({
+        degree: z.string(),
+        school: z.string(),
+        graduationYear: z.string(),
+      }),
+    )
+    .default([]),
+});
+
+const fallbackSkillList = [
+  "javascript",
+  "typescript",
+  "react",
+  "node.js",
+  "express",
+  "python",
+  "sql",
+  "postgres",
+  "mongodb",
+  "docker",
+  "git",
+  "aws",
+  "tailwind",
+  "html",
+  "css",
+];
+
+const extractFallbackData = (text: string) => {
+  const lowered = text.toLowerCase();
+  const extractedSkills = fallbackSkillList.filter((skill) =>
+    lowered.includes(skill.toLowerCase()),
+  );
+
+  const projects = lowered.includes("project")
+    ? [
+        {
+          name: "Project summary",
+          description: "Resume text indicates project experience.",
+          technologies: extractedSkills.slice(0, 5),
+        },
+      ]
+    : [];
+
+  const experience = lowered.includes("experience") || lowered.includes("worked")
+    ? [
+        {
+          role: "Professional experience",
+          company: "Resume-based role",
+          duration: "Not specified",
+          description: "Resume content was parsed using fallback heuristics.",
+        },
+      ]
+    : [];
+
+  const education = lowered.includes("education") || lowered.includes("degree")
+    ? [
+        {
+          degree: "Degree information",
+          school: "Resume-based education",
+          graduationYear: "Not specified",
+        },
+      ]
+    : [];
+
+  return {
+    extractedSkills,
+    projects,
+    experience,
+    education,
+  };
+};
+
+export async function parseResumePDF(pdfBuffer: Buffer) {
+  const text = pdfBuffer.toString();
+
+  if (!env.GROQ_API_KEY) {
+    console.warn(
+      "⚠️ GROQ_API_KEY is not set. Using fallback resume parsing heuristics.",
+    );
+    return {
+      rawText: text,
+      ...extractFallbackData(text),
+    };
+  }
+
+  const model = new ChatGroq({
+    model: "llama-3.3-70b-versatile",
+    temperature: 0.1,
+    apiKey: env.GROQ_API_KEY,
+  });
+  const structuredLlm = model.withStructuredOutput(resumeParserSchema);
+
+  try {
+    const response = await structuredLlm.invoke([
+      {
+        role: "system",
+        content:
+          "You are an expert ATS parser. Extract skills, projects, education and experience from the resume. Return project names, descriptions and technologies used.",
+      },
+      {
+        role: "user",
+        content: text,
+      },
+    ]);
+
+    return {
+      rawText: text,
+      ...response,
+    };
+  } catch (error) {
+    console.warn(
+      "⚠️ Resume parsing via Groq failed. Falling back to heuristic parsing.",
+      error,
+    );
+
+    return {
+      rawText: text,
+      ...extractFallbackData(text),
+    };
+  }
+}

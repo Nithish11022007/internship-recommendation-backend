@@ -1,7 +1,7 @@
 import { env } from "@/config/env.js";
 import { verifyEmailConnection } from "@/providers/email.js";
-import { initWorkers } from "@/workers/email-worker.js";
-import { initDeadlineCron } from "@/workers/deadline-cron.js";
+import { initDeadlineCron } from "./workers/deadline-cron.js";
+import { initWorkers } from "./workers/email-worker.js";
 
 import app from "./app.js";
 
