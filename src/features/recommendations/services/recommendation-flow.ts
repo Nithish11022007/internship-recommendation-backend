@@ -25,7 +25,13 @@ export const RecommendationStateAnnotation = Annotation.Root({
   matchedInternships: Annotation<MatchedInternship[]>,
   recommendations: Annotation<unknown[]>,
 });
+const normalizeUrl = (url?: string) => {
+  if (!url) return null;
 
+  return url.startsWith("http")
+    ? url
+    : `https://${url}`;
+};
 // Node 1: Parse the resume using Groq LLM and store it in the database
 async function parseResumeNode(
   state: typeof RecommendationStateAnnotation.State,
@@ -33,6 +39,35 @@ async function parseResumeNode(
   const parsedResume = await parseResumePDF(
     Buffer.from(state.rawText, "utf-8"),
   );
+  console.log("PARSED RESUME DATA:", parsedResume);
+
+  // Auto-populate profile fields from resume
+ await prisma.user.update({
+  where: {
+    id: state.userId,
+  },
+  data: {
+    linkedinUrl: normalizeUrl(parsedResume.linkedinUrl),
+    githubUrl: normalizeUrl(parsedResume.githubUrl),
+    portfolioUrl: normalizeUrl(parsedResume.portfolioUrl),
+    leetcodeUrl: normalizeUrl(parsedResume.leetcodeUrl),
+  },
+});
+
+const updatedUser = await prisma.user.findUnique({
+  where: {
+    id: state.userId,
+  },
+  select: {
+    linkedinUrl: true,
+    githubUrl: true,
+    portfolioUrl: true,
+    leetcodeUrl: true,
+    location: true,
+  },
+});
+
+console.log("UPDATED USER PROFILE:", updatedUser);
 
   const resume = await prisma.resume.create({
     data: {
