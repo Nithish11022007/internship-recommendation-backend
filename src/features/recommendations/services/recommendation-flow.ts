@@ -51,6 +51,7 @@ async function parseResumeNode(
     githubUrl: normalizeUrl(parsedResume.githubUrl),
     portfolioUrl: normalizeUrl(parsedResume.portfolioUrl),
     leetcodeUrl: normalizeUrl(parsedResume.leetcodeUrl),
+    location: parsedResume.location || null,
   },
 });
 
