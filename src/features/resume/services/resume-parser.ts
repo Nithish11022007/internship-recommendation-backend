@@ -157,7 +157,9 @@ export async function parseResumePDF(pdfBuffer: Buffer) {
     apiKey: env.GROQ_API_KEY,
   });
 
-  const structuredLlm = model.withStructuredOutput(resumeParserSchema);
+  const structuredLlm = model.withStructuredOutput(resumeParserSchema, {
+    method: "jsonMode",
+  });
 
  try {
   const response = await structuredLlm.invoke([
@@ -166,8 +168,21 @@ export async function parseResumePDF(pdfBuffer: Buffer) {
       content: `
 You are an expert ATS parser.
 
-Extract:
+You must return a valid JSON object matching this schema:
+{
+  "extractedSkills": ["string"],
+  "linkedinUrl": "string or empty",
+  "githubUrl": "string or empty",
+  "portfolioUrl": "string or empty",
+  "leetcodeUrl": "string or empty",
+  "location": "string or empty",
+  "projects": [{ "name": "string", "description": "string", "technologies": ["string"] }],
+  "experience": [{ "role": "string", "company": "string", "duration": "string", "description": "string" }],
+  "education": [{ "degree": "string", "school": "string", "graduationYear": "string" }]
+}
+Do not return any other keys.
 
+Extract:
 - Skills
 - Projects
 - Experience
@@ -179,8 +194,6 @@ Extract:
 - Candidate location
 
 If a value is not present return an empty string.
-
-Return structured output only.
       `,
     },
     {

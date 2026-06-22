@@ -70,9 +70,9 @@ def scrape_internshala_internships(search_keyword="developer"):
         if response.status_code != 200:
             print(f"[Internshala] Failed to load page (HTTP {response.status_code}). Triggering fallback...")
             return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "mock", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "mock", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "mock", "location": "Noida", "source": "Internshala"},
+                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
+                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
+                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
             ]
             
         soup = BeautifulSoup(response.text, 'html.parser')
@@ -83,22 +83,26 @@ def scrape_internshala_internships(search_keyword="developer"):
         if not cards:
             print("[Internshala] Using mock fallback listings for developer...")
             return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "mock", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "mock", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "mock", "location": "Noida", "source": "Internshala"},
+                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
+                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
+                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
             ]
             
         jobs = []
         for card in cards:
-            title_el = card.find('h3', class_='heading_4_5')
-            company_el = card.find('a', class_='link_display_like_and_regular')
-            loc_el = card.find('a', class_='location_link')
-            detail_link_el = card.find('a', class_='view_detail_button')
+            title_el = card.find('a', class_='job-title-href') or card.find('h3', class_='heading_4_5')
+            company_el = card.find('p', class_='company-name') or card.find('a', class_='link_display_like_and_regular')
+            loc_el = card.find(class_='locations') or card.find('a', class_='location_link')
             
             title = title_el.get_text().strip() if title_el else ""
             company = company_el.get_text().strip() if company_el else ""
             location = loc_el.get_text().strip() if loc_el else "Remote"
-            detail_url = "https://internshala.com" + detail_link_el['href'] if detail_link_el else ""
+            
+            detail_url = ""
+            if title_el and title_el.has_attr('href'):
+                detail_url = "https://internshala.com" + title_el['href']
+            elif card.find('a', class_='view_detail_button'):
+                detail_url = "https://internshala.com" + card.find('a', class_='view_detail_button')['href']
             
             if not title or not company:
                 continue
@@ -114,9 +118,9 @@ def scrape_internshala_internships(search_keyword="developer"):
         if not jobs:
             print("[Internshala] No valid jobs parsed. Using mock fallback listings...")
             return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "mock", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "mock", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "mock", "location": "Noida", "source": "Internshala"},
+                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
+                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
+                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
             ]
             
         return jobs
@@ -142,8 +146,8 @@ def scrape_skill_india_opportunities(search_keyword="developer"):
         if not cards:
             print("[Skill India] Using mock fallback listings for developer...")
             return [
-                {"title": "Web Application Intern", "company": "National Informatics Centre", "detail_url": "mock", "location": "Delhi", "source": "Skill India"},
-                {"title": "Python Developer Intern", "company": "ISRO", "detail_url": "mock", "location": "Bangalore", "source": "Skill India"},
+                {"title": "Web Application Intern", "company": "National Informatics Centre", "detail_url": "https://www.skillindiadigital.gov.in/opportunities?search=developer", "location": "Delhi", "source": "Skill India"},
+                {"title": "Python Developer Intern", "company": "ISRO", "detail_url": "https://www.skillindiadigital.gov.in/opportunities?search=developer", "location": "Bangalore", "source": "Skill India"},
             ]
         
         jobs = []
@@ -174,8 +178,8 @@ def scrape_skill_india_opportunities(search_keyword="developer"):
         if not jobs:
             print("[Skill India] No valid jobs parsed. Using mock fallback listings...")
             return [
-                {"title": "Web Application Intern", "company": "National Informatics Centre", "detail_url": "mock", "location": "Delhi", "source": "Skill India"},
-                {"title": "Python Developer Intern", "company": "ISRO", "detail_url": "mock", "location": "Bangalore", "source": "Skill India"},
+                {"title": "Web Application Intern", "company": "National Informatics Centre", "detail_url": "https://www.skillindiadigital.gov.in/opportunities?search=developer", "location": "Delhi", "source": "Skill India"},
+                {"title": "Python Developer Intern", "company": "ISRO", "detail_url": "https://www.skillindiadigital.gov.in/opportunities?search=developer", "location": "Bangalore", "source": "Skill India"},
             ]
             
         return jobs

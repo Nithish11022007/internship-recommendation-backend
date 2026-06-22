@@ -63,7 +63,9 @@ export async function matchInternship(input: InternshipMatcherInput) {
     apiKey: env.GROQ_API_KEY,
   });
 
-  const structuredLlm = model.withStructuredOutput(matcherSchema);
+  const structuredLlm = model.withStructuredOutput(matcherSchema, {
+    method: "jsonMode",
+  });
 
   try {
     const response = await structuredLlm.invoke([
@@ -74,10 +76,13 @@ You are an internship matching expert.
 
 Compare a student's profile against an internship.
 
-Return:
-- matchScore (0-100)
-- skillGaps
-- learningPaths
+You must return a valid JSON object matching this schema:
+{
+  "matchScore": number (0-100),
+  "skillGaps": array of strings,
+  "learningPaths": array of strings
+}
+Do not return any other keys.
 
 Consider:
 - required skills
