@@ -13,6 +13,7 @@ import recommendationsRouter from "@/features/recommendations/routes/recommendat
 import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
 import authLocalRouter from "@/features/auth/routes/auth-local-routes.js";
+import coursesRouter from "@/features/courses/routes/courses-routes.js";
 
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
@@ -79,6 +80,7 @@ app.use("/api/resume", resumeRouter);
 app.use("/api/tracker", trackerRouter);
 app.use("/api/alerts", alertsRouter);
 app.use("/api/recommendations", recommendationsRouter);
+app.use("/api/courses", coursesRouter);
 
 app.use(notFoundMiddleware);
 
