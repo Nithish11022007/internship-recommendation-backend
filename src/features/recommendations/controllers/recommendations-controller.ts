@@ -59,6 +59,7 @@ export const getRecommendations = async (
       matchScore: rec.matchScore,
       skillGaps: rec.skillGaps,
       learningPaths: rec.learningPaths,
+      domainCategory: rec.domainCategory,
       createdAt: rec.createdAt,
       internship: rec.internship,
     }));
