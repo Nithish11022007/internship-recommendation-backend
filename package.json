@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --tsconfig tsconfig.json src/server.ts",
+    "status-dev": "tsx watch --tsconfig tsconfig.json src/status-server.ts",
     "build": "tsup src --format esm,cjs --dts",
     "start": "node dist/server.js",
     "check": "biome check .",

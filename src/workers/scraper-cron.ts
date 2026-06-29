@@ -1,21 +1,69 @@
 import { exec } from "child_process";
 import path from "path";
 import cron from "node-cron";
+import { prisma } from "@/database/prisma.js";
 
-export const runScraperScript = (): Promise<string> => {
+export const runScraperScript = async (): Promise<string> => {
+  console.log("🕷️ [scraper-cron] Starting scraper script execution...");
+  
+  // 1. Create a Pending Log Entry in the database
+  const startedAt = new Date();
+  const logEntry = await prisma.scraperLog.create({
+    data: {
+      status: "PENDING",
+      startedAt,
+    },
+  });
+
   return new Promise((resolve, reject) => {
-    console.log("🕷️ [scraper-cron] Starting scraper script execution...");
     const scriptPath = path.resolve(process.cwd(), "scripts/scraper.py");
 
-    exec(`python3 "${scriptPath}"`, (error, stdout, stderr) => {
+    exec(`python3 "${scriptPath}"`, async (error, stdout, stderr) => {
+      const completedAt = new Date();
+
       if (error) {
-        console.error(`❌ [scraper-cron] Scraper execution failed: ${error.message}`);
+        const errMsg = error.message || "Unknown execution error";
+        console.error(`❌ [scraper-cron] Scraper execution failed: ${errMsg}`);
+        
+        // Update database log entry to FAILED
+        await prisma.scraperLog.update({
+          where: { id: logEntry.id },
+          data: {
+            status: "FAILED",
+            errorMessage: errMsg + (stderr ? `\nStderr: ${stderr}` : ""),
+            completedAt,
+          },
+        }).catch((dbErr) => console.error("❌ Failed to update failed ScraperLog in DB:", dbErr));
+
         return reject(error);
       }
-      if (stderr) {
-        console.warn(`⚠️ [scraper-cron] Scraper stderr: ${stderr}`);
-      }
+
       console.log(`✅ [scraper-cron] Scraper execution completed successfully.`);
+      
+      // Calculate how many new internships were created during the scraper execution
+      let jobsIngestedCount = 0;
+      try {
+        jobsIngestedCount = await prisma.internship.count({
+          where: {
+            createdAt: {
+              gte: startedAt,
+            },
+          },
+        });
+      } catch (countErr) {
+        console.error("⚠️ Failed to count new internships:", countErr);
+      }
+
+      // Update database log entry to SUCCESS
+      await prisma.scraperLog.update({
+        where: { id: logEntry.id },
+        data: {
+          status: "SUCCESS",
+          jobsIngestedCount,
+          completedAt,
+        },
+      }).catch((dbErr) => console.error("❌ Failed to update successful ScraperLog in DB:", dbErr));
+
       resolve(stdout);
     });
   });
