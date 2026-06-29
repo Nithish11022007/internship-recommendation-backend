@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { PDFParse } from "pdf-parse";
+import { matchInternship } from "@/features/recommendations/services/internship-matcher.js";
 
 import { recommendationPipeline } from "@/features/recommendations/services/recommendation-flow.js";
 import { prisma } from "@/database/prisma.js";
@@ -28,6 +29,7 @@ interface RecommendationPayload {
     matchedSkills: string[];
     skillGaps: string[];
     learningPaths: string[];
+    domainCategory: string;
     deadline: string | null;
     sourcePlatform: string | null;
     externalApplyLink: string | null;
@@ -35,8 +37,7 @@ interface RecommendationPayload {
 }
 
 /**
- * Extracts raw text from a PDF buffer.
- * DOCX files are stored as-is — text extraction requires `mammoth` (not yet installed).
+ * Extract text from resume
  */
 const extractText = async (
   filePath: string,
@@ -50,15 +51,18 @@ const extractText = async (
   }
 
   if (mimetype === DOCX_MIME) {
-    // DOCX text extraction placeholder — integrate mammoth when available
     return "[DOCX file uploaded — text extraction not yet supported]";
   }
 
   throw new AppError("Unsupported file type", 400);
 };
 
+/**
+ * Extract skills from resume text
+ */
 const extractSkillsFromText = (rawText: string): string[] => {
   const normalized = rawText.toLowerCase();
+
   const candidateSkills = [
     "javascript",
     "typescript",
@@ -86,43 +90,18 @@ const extractSkillsFromText = (rawText: string): string[] => {
     "testing",
     "machine learning",
     "data analysis",
-    "typescript",
   ];
 
   const extracted = candidateSkills.filter((skill) =>
     normalized.includes(skill.toLowerCase()),
   );
 
-  const unique = Array.from(new Set(extracted));
-
-  return unique.map((skill) =>
-    skill
-      .split(/[^a-z0-9+.#]/i)
-      .filter(Boolean)
-      .join(" "),
-  );
+  return Array.from(new Set(extracted));
 };
 
-const buildLearningPaths = (skillGaps: string[]): string[] => {
-  const paths: string[] = [];
-
-  for (const gap of skillGaps) {
-    if (gap.toLowerCase().includes("javascript") || gap.toLowerCase().includes("typescript")) {
-      paths.push(`Practice ${gap} with small projects and code challenges.`);
-    } else if (gap.toLowerCase().includes("react") || gap.toLowerCase().includes("next")) {
-      paths.push(`Build a ${gap} portfolio project and review component patterns.`);
-    } else if (gap.toLowerCase().includes("python") || gap.toLowerCase().includes("sql")) {
-      paths.push(`Complete an ${gap} tutorial track and solve real datasets.`);
-    } else if (gap.toLowerCase().includes("figma") || gap.toLowerCase().includes("ui") || gap.toLowerCase().includes("ux")) {
-      paths.push(`Create wireframes and prototypes using ${gap}.`);
-    } else {
-      paths.push(`Study ${gap} through docs, exercises, and hands-on examples.`);
-    }
-  }
-
-  return paths;
-};
-
+/**
+ * MAIN PIPELINE
+ */
 const generateRecommendationPipeline = async (
   resumeId: string,
   userId: string,
@@ -139,6 +118,7 @@ const generateRecommendationPipeline = async (
     select: {
       id: true,
       title: true,
+      description: true, // ✅ important
       company: true,
       location: true,
       requiredSkills: true,
@@ -148,42 +128,36 @@ const generateRecommendationPipeline = async (
     },
   });
 
-  if (internships.length === 0) {
-    return;
-  }
+  if (internships.length === 0) return;
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true },
   });
 
-  if (!user) {
-    return;
-  }
+  if (!user) return;
 
   const recommendationsToSend: RecommendationPayload["recommendations"] = [];
 
   for (const internship of internships) {
-    const normalizedUserSkills = extractedSkills.map((skill) => skill.toLowerCase());
-    const matchedSkills = internship.requiredSkills.filter((skill) =>
-      normalizedUserSkills.includes(skill.toLowerCase()),
-    );
-    const skillGaps = internship.requiredSkills.filter(
-      (skill) => !normalizedUserSkills.includes(skill.toLowerCase()),
-    );
+    // ✅ CALL MATCHER (MAIN LOGIC)
+    const result = await matchInternship({
+      resumeSkills: extractedSkills,
+      projects: [],
+      internshipTitle: internship.title,
+      internshipDescription: internship.description || "",
+      requiredSkills: internship.requiredSkills || [],
+    });
 
-    if (matchedSkills.length === 0) {
-      continue;
-    }
+    if (result.matchedSkills.length === 0) continue;
 
-    const matchScore = Math.min(
-      99,
-      Math.round(
-        (matchedSkills.length /
-          Math.max(internship.requiredSkills.length, 1)) *
-          100,
-      ),
-    );
+    const {
+      matchScore,
+      matchedSkills,
+      skillGaps,
+      domainCategory,
+      learningPaths,
+    } = result;
 
     const existing = await prisma.recommendation.findUnique({
       where: {
@@ -194,9 +168,7 @@ const generateRecommendationPipeline = async (
       },
     });
 
-    if (existing) {
-      continue;
-    }
+    if (existing) continue;
 
     const recommendation = await prisma.recommendation.create({
       data: {
@@ -205,7 +177,8 @@ const generateRecommendationPipeline = async (
         matchScore,
         matchedSkills,
         skillGaps,
-        learningPaths: buildLearningPaths(skillGaps),
+        learningPaths,
+        domainCategory,
       },
       select: {
         id: true,
@@ -236,7 +209,8 @@ const generateRecommendationPipeline = async (
       matchScore,
       matchedSkills,
       skillGaps,
-      learningPaths: buildLearningPaths(skillGaps),
+      learningPaths,
+      domainCategory,
       deadline: internship.deadline?.toISOString() ?? null,
       sourcePlatform: internship.sourcePlatform,
       externalApplyLink: internship.externalApplyLink,
@@ -264,6 +238,9 @@ const generateRecommendationPipeline = async (
   }
 };
 
+/**
+ * Upload resume
+ */
 export const uploadResume = async (
   userId: string,
   file: Express.Multer.File,
@@ -294,15 +271,14 @@ export const uploadResume = async (
     },
   });
 
-  await generateRecommendationPipeline(
-    resume.id,
-    userId,
-    rawText,
-  );
+  await generateRecommendationPipeline(resume.id, userId, rawText);
 
   return resume;
 };
 
+/**
+ * Get resumes
+ */
 export const getUserResumes = async (
   userId: string,
 ): Promise<ResumeUploadResult[]> => {
