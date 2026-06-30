@@ -83,7 +83,15 @@ const buildHeuristicMatch = (input: InternshipMatcherInput) => {
     learningPaths,
   };
 };
-const normalizeResponse = (response: any, input: InternshipMatcherInput) => {
+interface MatcherResponse {
+  matchScore?: number;
+  matchedSkills?: string[];
+  skillGaps?: string[];
+  domainCategory?: string;
+  learningPaths?: string[];
+}
+
+const normalizeResponse = (response: MatcherResponse, input: InternshipMatcherInput) => {
   return {
     matchScore: response.matchScore ?? 0,
     matchedSkills: response.matchedSkills ?? [],
@@ -156,16 +164,4 @@ Be accurate and consistent.
     return buildHeuristicMatch(input);
   }
 }
-async function testMatcher() {
-  const result = await matchInternship({
-    resumeSkills: ["react", "javascript"],
-    projects: [],
-    internshipTitle: "Frontend Developer Intern",
-    internshipDescription: "Looking for someone with React and CSS skills",
-    requiredSkills: ["react", "node", "css"],
-  });
-
-  console.log("RESULT 👉", result);
-}
-
-testMatcher();
+// testMatcher is intentionally not called here; invoke manually for debugging only

@@ -1,6 +1,7 @@
-import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import express from "express";
+
 import { prisma } from "@/database/prisma.js";
 import { runScraperScript } from "@/workers/scraper-cron.js";
 
@@ -13,20 +14,22 @@ app.use(cors());
 app.use(express.json());
 
 // API Endpoint to fetch scraper logs
-app.get("/api/logs", async (req, res) => {
+app.get("/api/logs", async (_req, res) => {
   try {
     const logs = await prisma.scraperLog.findMany({
       orderBy: { startedAt: "desc" },
       take: 50,
     });
     res.json({ success: true, logs });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to fetch scraper logs";
+    res.status(500).json({ success: false, error: message });
   }
 });
 
 // API Endpoint to trigger scraper manually
-app.post("/api/trigger", async (req, res) => {
+app.post("/api/trigger", async (_req, res) => {
   try {
     // Check if there's already a pending scraping task running
     const existingPending = await prisma.scraperLog.findFirst({
@@ -34,7 +37,7 @@ app.post("/api/trigger", async (req, res) => {
     });
 
     if (existingPending) {
-       res.status(409).json({
+      res.status(409).json({
         success: false,
         message: "A scraping task is already running in the background.",
       });
@@ -50,13 +53,15 @@ app.post("/api/trigger", async (req, res) => {
       success: true,
       message: "Scraper triggered successfully in the background.",
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to trigger scraper";
+    res.status(500).json({ success: false, error: message });
   }
 });
 
 // Serve beautiful Admin Status Dashboard Page
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.send(`
 <!DOCTYPE html>
 <html lang="en">

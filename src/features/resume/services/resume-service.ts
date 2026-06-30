@@ -6,7 +6,7 @@ import { matchInternship } from "@/features/recommendations/services/internship-
 
 import { recommendationPipeline } from "@/features/recommendations/services/recommendation-flow.js";
 import { prisma } from "@/database/prisma.js";
-import { recommendationEmailQueue } from "@/providers/queues.js";
+import { recommendationEmailQueue, resumeProcessingQueue } from "@/providers/queues.js";
 import { AppError } from "@/utils/app-error.js";
 
 import type { ResumeUploadResult } from "../types/resume.types.js";
@@ -39,7 +39,7 @@ interface RecommendationPayload {
 /**
  * Extract text from resume
  */
-const extractText = async (
+export const extractText = async (
   filePath: string,
   mimetype: string,
 ): Promise<string> => {
@@ -102,7 +102,7 @@ const extractSkillsFromText = (rawText: string): string[] => {
 /**
  * MAIN PIPELINE
  */
-const generateRecommendationPipeline = async (
+export const generateRecommendationPipeline = async (
   resumeId: string,
   userId: string,
   rawText: string,
@@ -245,21 +245,19 @@ export const uploadResume = async (
   userId: string,
   file: Express.Multer.File,
 ): Promise<ResumeUploadResult> => {
-  const rawText = await extractText(file.path, file.mimetype);
-
   const relativeUrl = path
     .relative(process.cwd(), file.path)
     .replace(/\\/g, "/");
 
-  const result = await recommendationPipeline.invoke({
-    userId,
-    fileName: file.originalname,
-    fileUrl: relativeUrl,
-    rawText,
-  });
-
-  const resume = await prisma.resume.findUniqueOrThrow({
-    where: { id: result.resumeId },
+  // Create immediate placeholder resume record
+  const resume = await prisma.resume.create({
+    data: {
+      userId,
+      fileName: file.originalname,
+      fileUrl: relativeUrl,
+      rawText: "",
+      extractedSkills: [],
+    },
     select: {
       id: true,
       userId: true,
@@ -271,7 +269,22 @@ export const uploadResume = async (
     },
   });
 
-  await generateRecommendationPipeline(resume.id, userId, rawText);
+  // Dispatch background job to process the resume
+  await resumeProcessingQueue.add(
+    `process-resume-${resume.id}`,
+    {
+      resumeId: resume.id,
+      userId,
+      filePath: file.path,
+      mimetype: file.mimetype,
+      originalname: file.originalname,
+      relativeUrl,
+    },
+    {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+    },
+  );
 
   return resume;
 };
