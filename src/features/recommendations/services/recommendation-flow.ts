@@ -70,18 +70,32 @@ const updatedUser = await prisma.user.findUnique({
 
 console.log("UPDATED USER PROFILE:", updatedUser);
 
-  const resume = await prisma.resume.create({
-    data: {
-      userId: state.userId,
-      fileName: state.fileName,
-      fileUrl: state.fileUrl,
-      rawText: state.rawText,
-      extractedSkills: parsedResume.extractedSkills || [],
-      projectsJson: parsedResume.projects || [],
-      experienceJson: parsedResume.experience || [],
-      educationJson: parsedResume.education || [],
-    },
-  });
+  let resume;
+  if (state.resumeId) {
+    resume = await prisma.resume.update({
+      where: { id: state.resumeId },
+      data: {
+        rawText: state.rawText,
+        extractedSkills: parsedResume.extractedSkills || [],
+        projectsJson: parsedResume.projects || [],
+        experienceJson: parsedResume.experience || [],
+        educationJson: parsedResume.education || [],
+      },
+    });
+  } else {
+    resume = await prisma.resume.create({
+      data: {
+        userId: state.userId,
+        fileName: state.fileName,
+        fileUrl: state.fileUrl,
+        rawText: state.rawText,
+        extractedSkills: parsedResume.extractedSkills || [],
+        projectsJson: parsedResume.projects || [],
+        experienceJson: parsedResume.experience || [],
+        educationJson: parsedResume.education || [],
+      },
+    });
+  }
 
   return {
     resumeId: resume.id,

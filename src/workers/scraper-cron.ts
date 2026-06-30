@@ -1,5 +1,5 @@
-import { exec } from "child_process";
-import path from "path";
+import { exec } from "node:child_process";
+import path from "node:path";
 import cron from "node-cron";
 import { prisma } from "@/database/prisma.js";
 
@@ -18,7 +18,7 @@ export const runScraperScript = async (): Promise<string> => {
   return new Promise((resolve, reject) => {
     const scriptPath = path.resolve(process.cwd(), "scripts/scraper.py");
 
-    exec(`python3 "${scriptPath}"`, async (error, stdout, stderr) => {
+    exec(`python3 "${scriptPath}"`, async (error: Error | null, stdout: string, stderr: string) => {
       const completedAt = new Date();
 
       if (error) {

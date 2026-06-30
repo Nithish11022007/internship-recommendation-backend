@@ -43,6 +43,19 @@ export const emailQueue = new Queue("emailQueue", {
   },
 });
 
+export const resumeProcessingQueue = new Queue("resumeProcessingQueue", {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 3000,
+    },
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 200 },
+  },
+});
+
 console.log(
-  "📬 BullMQ queues initialized: recommendationEmailQueue, deadlineReminderQueue, emailQueue",
+  "📬 BullMQ queues initialized: recommendationEmailQueue, deadlineReminderQueue, emailQueue, resumeProcessingQueue",
 );

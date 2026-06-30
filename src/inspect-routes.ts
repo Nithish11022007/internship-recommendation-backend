@@ -10,9 +10,9 @@ console.log("auth.api endpoints:", endpoints);
 const routeKeys = Object.keys(auth).filter(k => k.includes("route") || k.includes("path") || k.includes("url") || k.includes("api"));
 console.log("auth keys relating to routes:", routeKeys);
 
-if ((auth as any).routes) {
-  console.log("auth.routes:", Object.keys((auth as any).routes));
+if ((auth as unknown as Record<string, unknown>).routes) {
+  console.log("auth.routes:", Object.keys((auth as unknown as Record<string, unknown>).routes as object));
 }
-if ((auth as any).endpoints) {
-  console.log("auth.endpoints:", Object.keys((auth as any).endpoints));
+if ((auth as unknown as Record<string, unknown>).endpoints) {
+  console.log("auth.endpoints:", Object.keys((auth as unknown as Record<string, unknown>).endpoints as object));
 }
