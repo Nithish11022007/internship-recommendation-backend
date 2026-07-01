@@ -14,6 +14,7 @@ import resumeRouter from "@/features/resume/routes/resume-routes.js";
 import trackerRouter from "@/features/tracker/routes/tracker-routes.js";
 import authLocalRouter from "@/features/auth/routes/auth-local-routes.js";
 import coursesRouter from "@/features/courses/routes/courses-routes.js";
+import scraperRouter from "@/features/scraper/routes/scraper-routes.js";
 
 import { authMiddleware } from "@/middleware/auth-middleware.js";
 import { errorMiddleware } from "@/middleware/error-middleware.js";
@@ -81,6 +82,7 @@ app.use("/api/tracker", trackerRouter);
 app.use("/api/alerts", alertsRouter);
 app.use("/api/recommendations", recommendationsRouter);
 app.use("/api/courses", coursesRouter);
+app.use("/api/scraper", scraperRouter);
 
 app.use(notFoundMiddleware);
 
