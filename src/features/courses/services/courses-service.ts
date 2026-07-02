@@ -242,9 +242,16 @@ export const getCoursesForSkills = (skillGaps: string[], domainCategory?: string
 
   // 1. Try to find courses matching the specific skill gaps
   for (const course of COURSE_DATABASE) {
-    const hasMatchingSkill = course.skills.some((skill) =>
-      normalizedGaps.some((gap) => gap.includes(skill) || skill.includes(gap))
-    );
+    const hasMatchingSkill = course.skills.some((skill) => {
+      const s = skill.toLowerCase().trim();
+      return normalizedGaps.some((gap) => {
+        const g = gap.toLowerCase().trim();
+        if (s.length <= 3 || g.length <= 3) {
+          return g === s || g === s + "s" || s === g + "s";
+        }
+        return g.includes(s) || s.includes(g);
+      });
+    });
     if (hasMatchingSkill) {
       matchedCourses.push(course);
     }
