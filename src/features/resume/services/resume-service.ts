@@ -114,22 +114,6 @@ export const generateRecommendationPipeline = async (
     data: { extractedSkills },
   });
 
-  const internships = await prisma.internship.findMany({
-    select: {
-      id: true,
-      title: true,
-      description: true, // ✅ important
-      company: true,
-      location: true,
-      requiredSkills: true,
-      deadline: true,
-      sourcePlatform: true,
-      externalApplyLink: true,
-    },
-  });
-
-  if (internships.length === 0) return;
-
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true },
@@ -137,105 +121,86 @@ export const generateRecommendationPipeline = async (
 
   if (!user) return;
 
-  const recommendationsToSend: RecommendationPayload["recommendations"] = [];
+  // 1. Fetch recommendations just created/upserted by the LangGraph pipeline for this resumeId
+  const recommendations = await prisma.recommendation.findMany({
+    where: { resumeId },
+    include: {
+      internship: true,
+    },
+  });
 
-  for (const internship of internships) {
-    // ✅ CALL MATCHER (MAIN LOGIC)
-    const result = await matchInternship({
-      resumeSkills: extractedSkills,
-      projects: [],
-      internshipTitle: internship.title,
-      internshipDescription: internship.description || "",
-      requiredSkills: internship.requiredSkills || [],
-    });
+  if (recommendations.length === 0) {
+    console.log(`⚠️ No recommendations found in database for resume ${resumeId}. Skipping email.`);
+    return;
+  }
 
-    if (result.matchedSkills.length === 0) continue;
+  const recommendationsToSend = recommendations.map((rec) => ({
+    internshipId: rec.internshipId,
+    title: rec.internship.title,
+    company: rec.internship.company,
+    location: rec.internship.location,
+    matchScore: rec.matchScore,
+    matchedSkills: rec.matchedSkills,
+    skillGaps: rec.skillGaps,
+    learningPaths: rec.learningPaths,
+    domainCategory: rec.domainCategory || "General",
+    deadline: rec.internship.deadline?.toISOString() ?? null,
+    sourcePlatform: rec.internship.sourcePlatform,
+    externalApplyLink: rec.internship.externalApplyLink,
+  }));
 
-    const {
-      matchScore,
-      matchedSkills,
-      skillGaps,
-      domainCategory,
-      learningPaths,
-    } = result;
+  // Create notifications/alerts for top 3 matching internships if not already created
+  const topRecommendations = [...recommendationsToSend]
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 3);
 
-    const existing = await prisma.recommendation.findUnique({
+  for (const rec of topRecommendations) {
+    const existingAlert = await prisma.alert.findFirst({
       where: {
-        resumeId_internshipId: {
-          resumeId,
-          internshipId: internship.id,
-        },
-      },
-    });
-
-    if (existing) continue;
-
-    const recommendation = await prisma.recommendation.create({
-      data: {
-        resumeId,
-        internshipId: internship.id,
-        matchScore,
-        matchedSkills,
-        skillGaps,
-        learningPaths,
-        domainCategory,
-      },
-      select: {
-        id: true,
-        internshipId: true,
-        matchScore: true,
-      },
-    });
-
-    const topSkills = matchedSkills.slice(0, 3).join(", ");
-    const missingSkills = skillGaps.slice(0, 3).join(", ");
-
-    await prisma.alert.create({
-      data: {
         userId,
-        recommendationId: recommendation.id,
-        internshipId: internship.id,
-        matchScore,
-        text: `New recommendation for ${internship.title} at ${internship.company} (${matchScore}% match). Top skills: ${topSkills || "n/a"}. Missing: ${missingSkills || "n/a"}`,
-        unread: true,
+        internshipId: rec.internshipId,
       },
     });
 
-    recommendationsToSend.push({
-      internshipId: internship.id,
-      title: internship.title,
-      company: internship.company,
-      location: internship.location,
-      matchScore,
-      matchedSkills,
-      skillGaps,
-      learningPaths,
-      domainCategory,
-      deadline: internship.deadline?.toISOString() ?? null,
-      sourcePlatform: internship.sourcePlatform,
-      externalApplyLink: internship.externalApplyLink,
-    });
+    if (!existingAlert) {
+      const topSkills = rec.matchedSkills.slice(0, 3).join(", ");
+      const missingSkills = rec.skillGaps.slice(0, 3).join(", ");
+      
+      const recRecord = recommendations.find(r => r.internshipId === rec.internshipId);
+      
+      await prisma.alert.create({
+        data: {
+          userId,
+          recommendationId: recRecord?.id,
+          internshipId: rec.internshipId,
+          matchScore: rec.matchScore,
+          text: `New recommendation for ${rec.title} at ${rec.company} (${rec.matchScore}% match). Top skills: ${topSkills || "n/a"}. Missing: ${missingSkills || "n/a"}`,
+          unread: true,
+        },
+      });
+    }
   }
 
-  if (recommendationsToSend.length > 0) {
-    await recommendationEmailQueue.add(
-      `recommendation-email-${resumeId}`,
-      {
-        userId,
-        userEmail: user.email,
-        resumeId,
-        resumeFileName: "resume.pdf",
-        recommendations: recommendationsToSend,
-      } satisfies RecommendationPayload,
-      {
-        attempts: 3,
-        backoff: {
-          type: "exponential",
-          delay: 3000,
-        },
+  // 2. Queue recommendation email in BullMQ
+  await recommendationEmailQueue.add(
+    `recommendation-email-${resumeId}`,
+    {
+      userId,
+      userEmail: user.email,
+      resumeId,
+      resumeFileName: "resume.pdf",
+      recommendations: recommendationsToSend,
+    } satisfies RecommendationPayload,
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 3000,
       },
-    );
-  }
+    },
+  );
+
+  console.log(`🎯 Recommendation email job queued for user ${user.email} with ${recommendationsToSend.length} matches.`);
 };
 
 /**
