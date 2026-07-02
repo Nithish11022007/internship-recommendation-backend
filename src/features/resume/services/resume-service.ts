@@ -121,6 +121,25 @@ export const generateRecommendationPipeline = async (
 
   if (!user) return;
 
+  // Check if skills have changed to prevent spamming emails on identical re-uploads
+  const previousResume = await prisma.resume.findFirst({
+    where: {
+      userId,
+      id: { not: resumeId },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { extractedSkills: true },
+  });
+
+  if (previousResume) {
+    const oldSkills = [...previousResume.extractedSkills].sort().join(",");
+    const newSkills = [...extractedSkills].sort().join(",");
+    if (oldSkills === newSkills) {
+      console.log(`ℹ️ Resume skills have not changed for user ${user.email}. Skipping duplicate email dispatch.`);
+      return;
+    }
+  }
+
   // 1. Fetch recommendations just created/upserted by the LangGraph pipeline for this resumeId
   const recommendations = await prisma.recommendation.findMany({
     where: { resumeId },
