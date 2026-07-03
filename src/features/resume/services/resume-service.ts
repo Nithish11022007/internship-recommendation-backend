@@ -148,12 +148,18 @@ export const generateRecommendationPipeline = async (
     },
   });
 
-  if (recommendations.length === 0) {
-    console.log(`⚠️ No recommendations found in database for resume ${resumeId}. Skipping email.`);
+  const now = new Date();
+  const activeRecommendations = recommendations.filter((rec) => {
+    if (!rec.internship.deadline) return true;
+    return new Date(rec.internship.deadline).getTime() >= now.getTime();
+  });
+
+  if (activeRecommendations.length === 0) {
+    console.log(`⚠️ No active (non-expired) recommendations found in database for resume ${resumeId}. Skipping email.`);
     return;
   }
 
-  const recommendationsToSend = recommendations.map((rec) => ({
+  const recommendationsToSend = activeRecommendations.map((rec) => ({
     internshipId: rec.internshipId,
     title: rec.internship.title,
     company: rec.internship.company,
