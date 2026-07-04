@@ -62,71 +62,66 @@ def extract_skills_from_description(description_text):
 
 def scrape_internshala_internships(search_keyword="developer"):
     """Scrapes Internshala for matching internships (live mock implementation)."""
-    print(f"[Internshala] Scraping listings for keyword: {search_keyword}...")
-    url = f"https://internshala.com/internships/keywords-{search_keyword}"
+    jobs = []
     
-    try:
-        response = requests.get(url, headers=get_headers(), timeout=15)
-        if response.status_code != 200:
-            print(f"[Internshala] Failed to load page (HTTP {response.status_code}). Triggering fallback...")
-            return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
-            ]
+    # Scrape first 2 pages
+    for page in range(1, 3):
+        if page == 1:
+            url = f"https://internshala.com/internships/keywords-{search_keyword}"
+        else:
+            url = f"https://internshala.com/internships/keywords-{search_keyword}/page-{page}"
             
-        soup = BeautifulSoup(response.text, 'html.parser')
-        container = soup.find('div', id='internship_list_container')
-        
-        # Fallback if blocked or missing container
-        cards = container.find_all('div', class_='individual_internship') if container else []
-        if not cards:
-            print("[Internshala] Using mock fallback listings for developer...")
-            return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
-            ]
-            
-        jobs = []
-        for card in cards:
-            title_el = card.find('a', class_='job-title-href') or card.find('h3', class_='heading_4_5')
-            company_el = card.find('p', class_='company-name') or card.find('a', class_='link_display_like_and_regular')
-            loc_el = card.find(class_='locations') or card.find('a', class_='location_link')
-            
-            title = title_el.get_text().strip() if title_el else ""
-            company = company_el.get_text().strip() if company_el else ""
-            location = loc_el.get_text().strip() if loc_el else "Remote"
-            
-            detail_url = ""
-            if title_el and title_el.has_attr('href'):
-                detail_url = "https://internshala.com" + title_el['href']
-            elif card.find('a', class_='view_detail_button'):
-                detail_url = "https://internshala.com" + card.find('a', class_='view_detail_button')['href']
-            
-            if not title or not company:
+        print(f"[Internshala] Scraping listings for keyword: {search_keyword} (Page {page})...")
+        try:
+            response = requests.get(url, headers=get_headers(), timeout=15)
+            if response.status_code != 200:
+                print(f"[Internshala] Failed to load page (HTTP {response.status_code}).")
                 continue
                 
-            jobs.append({
-                "title": title,
-                "company": company,
-                "detail_url": detail_url,
-                "location": location,
-                "source": "Internshala"
-            })
+            soup = BeautifulSoup(response.text, 'html.parser')
+            container = soup.find('div', id='internship_list_container')
             
-        if not jobs:
-            print("[Internshala] No valid jobs parsed. Using mock fallback listings...")
-            return [
-                {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
-                {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
-                {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
-            ]
+            cards = container.find_all('div', class_='individual_internship') if container else []
+            if not cards:
+                continue
+                
+            for card in cards:
+                title_el = card.find('a', class_='job-title-href') or card.find('h3', class_='heading_4_5')
+                company_el = card.find('p', class_='company-name') or card.find('a', class_='link_display_like_and_regular')
+                loc_el = card.find(class_='locations') or card.find('a', class_='location_link')
+                
+                title = title_el.get_text().strip() if title_el else ""
+                company = company_el.get_text().strip() if company_el else ""
+                location = loc_el.get_text().strip() if loc_el else "Remote"
+                
+                detail_url = ""
+                if title_el and title_el.has_attr('href'):
+                    detail_url = "https://internshala.com" + title_el['href']
+                elif card.find('a', class_='view_detail_button'):
+                    detail_url = "https://internshala.com" + card.find('a', class_='view_detail_button')['href']
+                
+                if not title or not company:
+                    continue
+                    
+                jobs.append({
+                    "title": title,
+                    "company": company,
+                    "detail_url": detail_url,
+                    "location": location,
+                    "source": "Internshala"
+                })
+        except Exception as e:
+            print(f"[Internshala] Scraping error: {e}")
             
-        return jobs
-    except Exception as e:
-        print(f"[Internshala] Scraping error: {e}")
-        return []
+    if not jobs:
+        print("[Internshala] Using fallback mock listings...")
+        return [
+            {"title": "MERN Stack Developer Intern", "company": "Swiggy", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Bangalore", "source": "Internshala"},
+            {"title": "React Native Intern", "company": "Zomato", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Gurugram", "source": "Internshala"},
+            {"title": "Web Development Intern", "company": "Paytm", "detail_url": "https://internshala.com/internships/keywords-developer", "location": "Noida", "source": "Internshala"},
+        ]
+        
+    return jobs
 
 def scrape_skill_india_opportunities(search_keyword="developer"):
     """Scrapes Skill India Opportunities portal for internships."""
@@ -188,45 +183,47 @@ def scrape_skill_india_opportunities(search_keyword="developer"):
         return []
 def scrape_linkedin_guest_jobs(keyword="software engineer intern", location="India"):
     """Scrapes LinkedIn guest page without auth blocks."""
-    print(f"[LinkedIn] Fetching guest listings for {keyword} in {location}...")
-    url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={keyword}&location={location}&start=0"
+    jobs = []
     
-    try:
-        response = requests.get(url, headers=get_headers(), timeout=15)
-        if response.status_code != 200:
-            print(f"[LinkedIn] Guest endpoint blocked or failed (HTTP {response.status_code})")
-            return []
-            
-        soup = BeautifulSoup(response.text, 'html.parser')
-        cards = soup.find_all('li')
+    # Scrape first 2 pages (start = 0, 25)
+    for start in [0, 25]:
+        print(f"[LinkedIn] Fetching guest listings for {keyword} in {location} (Start {start})...")
+        url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={keyword}&location={location}&start={start}"
         
-        jobs = []
-        for card in cards:
-            title_el = card.find('h3', class_='base-search-card__title')
-            company_el = card.find('a', class_='hidden-nested-link') or card.find('h4', class_='base-search-card__subtitle')
-            loc_el = card.find('span', class_='job-search-card__location')
-            link_el = card.find('a', class_='base-card__full-link')
-            
-            title = title_el.get_text().strip() if title_el else ""
-            company = company_el.get_text().strip() if company_el else ""
-            location_str = loc_el.get_text().strip() if loc_el else "Remote"
-            detail_url = link_el['href'] if link_el else ""
-            
-            if not title or not company:
+        try:
+            response = requests.get(url, headers=get_headers(), timeout=15)
+            if response.status_code != 200:
+                print(f"[LinkedIn] Guest endpoint blocked or failed (HTTP {response.status_code})")
                 continue
                 
-            jobs.append({
-                "title": title,
-                "company": company,
-                "detail_url": detail_url,
-                "location": location_str,
-                "source": "LinkedIn"
-            })
+            soup = BeautifulSoup(response.text, 'html.parser')
+            cards = soup.find_all('li')
             
-        return jobs
-    except Exception as e:
-        print(f"[LinkedIn] Scraping error: {e}")
-        return []
+            for card in cards:
+                title_el = card.find('h3', class_='base-search-card__title')
+                company_el = card.find('a', class_='hidden-nested-link') or card.find('h4', class_='base-search-card__subtitle')
+                loc_el = card.find('span', class_='job-search-card__location')
+                link_el = card.find('a', class_='base-card__full-link')
+                
+                title = title_el.get_text().strip() if title_el else ""
+                company = company_el.get_text().strip() if company_el else ""
+                location_str = loc_el.get_text().strip() if loc_el else "Remote"
+                detail_url = link_el['href'] if link_el else ""
+                
+                if not title or not company:
+                    continue
+                    
+                jobs.append({
+                    "title": title,
+                    "company": company,
+                    "detail_url": detail_url,
+                    "location": location_str,
+                    "source": "LinkedIn"
+                })
+        except Exception as e:
+            print(f"[LinkedIn] Scraping error: {e}")
+            
+    return jobs
 def fetch_and_parse_job_details(job):
     """Fetches details from job URL and formats the payload for ingestion."""
     url = job["detail_url"]
@@ -327,9 +324,9 @@ def generate_fallback_mock(job):
         "applicationUrl": job["detail_url"]
     }
 
-def ingest_job_to_db(payload):
-    """POSTs payload to the Express API Ingestion endpoint."""
-    if not payload:
+def ingest_jobs_bulk(payloads):
+    """POSTs a list of payloads to the Express API Ingestion endpoint in bulk."""
+    if not payloads:
         return
     headers = {
         "Content-Type": "application/json",
@@ -337,11 +334,11 @@ def ingest_job_to_db(payload):
     }
     
     try:
-        res = requests.post(API_INGEST_URL, json=payload, headers=headers, timeout=15)
+        res = requests.post(API_INGEST_URL, json=payloads, headers=headers, timeout=60)
         if res.status_code == 201:
-            print(f"[Ingestion] SUCCESS: {payload['title']} at {payload['company']}")
+            print(f"[Ingestion] SUCCESS: Ingested {len(payloads)} jobs in bulk.")
         else:
-            print(f"[Ingestion] FAILED: {payload['title']} (HTTP {res.status_code}: {res.text})")
+            print(f"[Ingestion] FAILED: (HTTP {res.status_code}: {res.text})")
     except Exception as e:
         print(f"[Ingestion] Connection Error: {e}")
 
@@ -349,30 +346,54 @@ def run_scraper_orchestrator():
     """Fetches job listings from target portals and coordinates multi-threaded ingestion."""
     print("=== Connect Intern Scraping Engine ===")
     
-    # 1. Scrape listing summaries
+    # 1. Scrape listing summaries across multiple keywords to get a rich database
+    seen_jobs = set()
     all_jobs = []
     
+    # Keyword list
+    internshala_keywords = ["developer", "react", "python", "frontend", "backend", "fullstack", "ui-ux", "android", "flutter", "data-analyst"]
+    skill_india_keywords = ["developer", "react", "python", "frontend", "backend", "designer", "android", "flutter", "data"]
+    linkedin_keywords = ["software engineer intern", "frontend intern", "backend intern", "full stack intern", "react intern", "ui ux design intern"]
+    
     # Scrape Internshala
-    try:
-        ishala_jobs = scrape_internshala_internships("developer")
-        all_jobs.extend(ishala_jobs)
-    except Exception as e:
-        print(f"Failed during Internshala crawling: {e}")
-        
+    print("[Scraper] Querying Internshala keywords...")
+    for kw in internshala_keywords:
+        try:
+            ishala_jobs = scrape_internshala_internships(kw)
+            for job in ishala_jobs:
+                key = (job["title"].lower(), job["company"].lower())
+                if key not in seen_jobs:
+                    seen_jobs.add(key)
+                    all_jobs.append(job)
+        except Exception as e:
+            print(f"Failed during Internshala crawling for '{kw}': {e}")
+            
     # Scrape Skill India
-    try:
-        skill_india_jobs = scrape_skill_india_opportunities("developer")
-        all_jobs.extend(skill_india_jobs)
-    except Exception as e:
-        print(f"Failed during Skill India crawling: {e}")
-
+    print("[Scraper] Querying Skill India keywords...")
+    for kw in skill_india_keywords:
+        try:
+            skill_india_jobs = scrape_skill_india_opportunities(kw)
+            for job in skill_india_jobs:
+                key = (job["title"].lower(), job["company"].lower())
+                if key not in seen_jobs:
+                    seen_jobs.add(key)
+                    all_jobs.append(job)
+        except Exception as e:
+            print(f"Failed during Skill India crawling for '{kw}': {e}")
+ 
     # Scrape LinkedIn guest
-    try:
-        linkedin_jobs = scrape_linkedin_guest_jobs("software engineer intern", "India")
-        all_jobs.extend(linkedin_jobs)
-    except Exception as e:
-        print(f"Failed during LinkedIn crawling: {e}")
-
+    print("[Scraper] Querying LinkedIn keywords...")
+    for kw in linkedin_keywords:
+        try:
+            linkedin_jobs = scrape_linkedin_guest_jobs(kw, "India")
+            for job in linkedin_jobs:
+                key = (job["title"].lower(), job["company"].lower())
+                if key not in seen_jobs:
+                    seen_jobs.add(key)
+                    all_jobs.append(job)
+        except Exception as e:
+            print(f"Failed during LinkedIn crawling for '{kw}': {e}")
+ 
     # Fallback to local mockup data if crawling returned empty list
     if not all_jobs:
         print("\n[Scraper] No live jobs scraped. Loading sample mock data...")
@@ -383,19 +404,24 @@ def run_scraper_orchestrator():
             {"title": "UI/UX Designer Intern", "company": "Figma", "detail_url": "mock", "location": "Noida", "source": "Mock"}
         ]
         
-    print(f"\n[Scraper] Found {len(all_jobs)} jobs. Scraping details and ingesting to DB...")
+    # Cap details fetching to max 380 unique jobs to stay within performance limits
+    random.shuffle(all_jobs)
+    all_jobs = all_jobs[:380]
+        
+    print(f"\n[Scraper] Found {len(all_jobs)} unique jobs. Scraping details and ingesting to DB...")
     
-    # 2. Extract details & Ingest using ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=3) as executor:
-        # Step A: Parse details
+    # 2. Extract details in parallel using 10 worker threads
+    with ThreadPoolExecutor(max_workers=10) as executor:
         payloads = list(executor.map(fetch_and_parse_job_details, all_jobs))
         
-        # Step B: Filter and Ingest
         valid_payloads = [p for p in payloads if p is not None]
-        print(f"[Scraper] Ingesting {len(valid_payloads)} validated payloads...")
+        print(f"[Scraper] Ingesting {len(valid_payloads)} validated payloads in batches of 50...")
         
-        for payload in valid_payloads:
-            ingest_job_to_db(payload)
-
+        # 3. Bulk ingest in batches of 50
+        batch_size = 50
+        for i in range(0, len(valid_payloads), batch_size):
+            batch = valid_payloads[i:i+batch_size]
+            ingest_jobs_bulk(batch)
+ 
 if __name__ == "__main__":
     run_scraper_orchestrator()
