@@ -1,7 +1,7 @@
 export interface Course {
   id: string;
   title: string;
-  provider: "Udemy" | "Coursera" | "edX" | "Udacity";
+  provider: string;
   rating: number;
   duration: string;
   url: string;
@@ -38,7 +38,7 @@ const COURSE_DATABASE: Course[] = [
     provider: "Coursera",
     rating: 4.7,
     duration: "32 hours",
-    url: "https://www.coursera.org/learn/front-end-react",
+    url: "https://www.coursera.org/learn/react-basics",
     skills: ["react", "javascript", "bootstrap", "web dev"],
     category: "Web Development"
   },
@@ -78,7 +78,7 @@ const COURSE_DATABASE: Course[] = [
     provider: "Coursera",
     rating: 4.8,
     duration: "12 hours",
-    url: "https://www.coursera.org/learn/sql-databases",
+    url: "https://www.coursera.org/learn/sql-for-data-science",
     skills: ["sql", "postgresql", "mysql", "databases", "relational database"],
     category: "Web Development"
   },
@@ -232,6 +232,79 @@ const COURSE_DATABASE: Course[] = [
   }
 ];
 
+const getDocUrl = (skill: string): { url: string; provider: string } => {
+  const s = skill.toLowerCase().trim();
+  if (s === 'html') {
+    return { url: 'https://www.w3schools.com/html/', provider: 'W3Schools' };
+  }
+  if (s === 'css') {
+    return { url: 'https://www.w3schools.com/css/', provider: 'W3Schools' };
+  }
+  if (s === 'javascript' || s === 'js') {
+    return { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript', provider: 'MDN Web Docs' };
+  }
+  if (s === 'sql') {
+    return { url: 'https://www.w3schools.com/sql/', provider: 'W3Schools' };
+  }
+  if (s === 'python') {
+    return { url: 'https://www.w3schools.com/python/', provider: 'W3Schools' };
+  }
+  if (s === 'react' || s === 'reactjs') {
+    return { url: 'https://react.dev/reference/react', provider: 'React Docs' };
+  }
+  if (s === 'next.js' || s === 'nextjs') {
+    return { url: 'https://nextjs.org/docs', provider: 'Next.js Docs' };
+  }
+  if (s === 'node.js' || s === 'nodejs') {
+    return { url: 'https://nodejs.org/en/docs', provider: 'Node.js Docs' };
+  }
+  if (s === 'docker') {
+    return { url: 'https://docs.docker.com/', provider: 'Docker Docs' };
+  }
+  if (s === 'kubernetes') {
+    return { url: 'https://kubernetes.io/docs/', provider: 'Kubernetes Docs' };
+  }
+  if (s === 'git') {
+    return { url: 'https://www.w3schools.com/git/', provider: 'W3Schools' };
+  }
+  if (s === 'typescript' || s === 'ts') {
+    return { url: 'https://www.typescriptlang.org/docs/', provider: 'TypeScript Docs' };
+  }
+  if (s === 'c++' || s === 'cpp') {
+    return { url: 'https://www.w3schools.com/cpp/', provider: 'W3Schools' };
+  }
+  if (s === 'java') {
+    return { url: 'https://www.w3schools.com/java/', provider: 'W3Schools' };
+  }
+  if (s === 'apis' || s === 'api' || s === 'rest api' || s === 'restful apis') {
+    return { url: 'https://www.w3schools.com/js/js_api_intro.asp', provider: 'W3Schools APIs' };
+  }
+  if (s === 'figma') {
+    return { url: 'https://help.figma.com/hc/en-us', provider: 'Figma Help Center' };
+  }
+  if (s === 'tailwind' || s === 'tailwindcss') {
+    return { url: 'https://tailwindcss.com/docs', provider: 'TailwindCSS Docs' };
+  }
+  if (s === 'mongodb') {
+    return { url: 'https://www.w3schools.com/mongodb/', provider: 'W3Schools MongoDB' };
+  }
+  if (s === 'postgresql' || s === 'postgres') {
+    return { url: 'https://www.postgresql.org/docs/', provider: 'PostgreSQL Docs' };
+  }
+  if (s === 'aws') {
+    return { url: 'https://docs.aws.amazon.com/', provider: 'AWS Docs' };
+  }
+  if (s === 'golang' || s === 'go') {
+    return { url: 'https://go.dev/doc/', provider: 'Go Docs' };
+  }
+  
+  // Generic Fallback Google Search for other custom skills
+  return {
+    url: `https://www.google.com/search?q=${encodeURIComponent(skill + ' official documentation reference mdn w3schools')}`,
+    provider: 'Official Reference'
+  };
+};
+
 /**
  * Returns matching courses for a set of skill gaps.
  * Falls back to default category courses if no specific skill matches are found.
@@ -239,6 +312,7 @@ const COURSE_DATABASE: Course[] = [
 export const getCoursesForSkills = (skillGaps: string[], domainCategory?: string): Course[] => {
   const normalizedGaps = skillGaps.map((s) => s.toLowerCase().trim());
   const matchedCourses: Course[] = [];
+  const matchedSkillsSet = new Set<string>();
 
   // 1. Try to find courses matching the specific skill gaps
   for (const course of COURSE_DATABASE) {
@@ -246,10 +320,22 @@ export const getCoursesForSkills = (skillGaps: string[], domainCategory?: string
       const s = skill.toLowerCase().trim();
       return normalizedGaps.some((gap) => {
         const g = gap.toLowerCase().trim();
+        let matches = false;
         if (s.length <= 3 || g.length <= 3) {
-          return g === s || g === s + "s" || s === g + "s";
+          matches = (g === s || g === s + "s" || s === g + "s");
+        } else {
+          // Prevent false positive of "java" matching "javascript"
+          if ((g === 'java' && s.includes('javascript')) || (s === 'java' && g.includes('javascript'))) {
+            matches = false;
+          } else {
+            matches = (g.includes(s) || s.includes(g));
+          }
         }
-        return g.includes(s) || s.includes(g);
+
+        if (matches) {
+          matchedSkillsSet.add(gap);
+        }
+        return matches;
       });
     });
     if (hasMatchingSkill) {
@@ -257,12 +343,21 @@ export const getCoursesForSkills = (skillGaps: string[], domainCategory?: string
     }
   }
 
-  // 2. If no specific skill matches, fall back to courses within the matching domain category
-  if (matchedCourses.length === 0 && domainCategory) {
-    const categoryMatches = COURSE_DATABASE.filter(
-      (course) => course.category.toLowerCase() === domainCategory.toLowerCase()
-    );
-    matchedCourses.push(...categoryMatches);
+  // 2. Generate a direct documentation guide card for any skill gaps that did not match a video course
+  for (const gap of skillGaps) {
+    if (!matchedSkillsSet.has(gap.toLowerCase().trim())) {
+      const doc = getDocUrl(gap);
+      matchedCourses.push({
+        id: `doc-${gap.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
+        title: `${gap} Documentation Reference Guide`,
+        rating: 4.8,
+        duration: "Self-paced Reading",
+        url: doc.url,
+        provider: doc.provider,
+        skills: [gap],
+        category: domainCategory || "General Reference"
+      });
+    }
   }
 
   // 3. Fallback to general Web Dev/Engineering courses if still empty
@@ -279,7 +374,7 @@ export const getCoursesForSkills = (skillGaps: string[], domainCategory?: string
     uniqueCoursesMap.set(course.id, course);
   }
 
-  return Array.from(uniqueCoursesMap.values());
+  return Array.from(uniqueCoursesMap.values()).slice(0, 3);
 };
 
 /**

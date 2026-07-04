@@ -19,15 +19,26 @@ USER_AGENTS = [
 ]
 
 # Preset skill vocabularies for tagging
-def get_random_stipend(source):
+def get_stipend_from_desc_or_source(description, source, parsed_stipend=None):
+    if parsed_stipend:
+        st = parsed_stipend.strip().lower()
+        if "unpaid" in st or "no stipend" in st or "free" in st or "0" in st:
+            return "Unpaid"
+        return parsed_stipend
+
+    # Fallback check on description contents
+    desc = (description or "").lower()
+    if "unpaid" in desc or "no stipend" in desc or "stipend: unpaid" in desc or "voluntary" in desc:
+        return "Unpaid"
+        
     src = (source or "").lower()
     if "linkedin" in src:
-        return random.choice(["$2,500 / mo", "$3,000 / mo", "$1,800 / mo", "$4,200 / mo", "$2,000 / mo"])
+        return "Competitive"
     elif "internshala" in src:
-        return random.choice(["₹15,000 / mo", "₹22,000 / mo", "₹30,000 / mo", "₹12,000 / mo", "₹20,000 / mo", "₹25,000 / mo"])
+        return "Competitive"
     elif "skill" in src or "scale" in src or "india" in src:
-        return random.choice(["₹10,000 / mo", "₹15,000 / mo", "₹18,000 / mo", "₹20,000 / mo", "₹12,000 / mo"])
-    return random.choice(["₹15,000 / mo", "₹20,000 / mo", "$2,000 / mo"])
+        return "Competitive"
+    return "Competitive"
 
 TECH_KEYWORDS = {
     "Python", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Express", 
@@ -100,6 +111,9 @@ def scrape_internshala_internships(search_keyword="developer"):
                 elif card.find('a', class_='view_detail_button'):
                     detail_url = "https://internshala.com" + card.find('a', class_='view_detail_button')['href']
                 
+                stipend_el = card.find('span', class_='stipend')
+                stipend = stipend_el.get_text().strip() if stipend_el else None
+                
                 if not title or not company:
                     continue
                     
@@ -108,6 +122,7 @@ def scrape_internshala_internships(search_keyword="developer"):
                     "company": company,
                     "detail_url": detail_url,
                     "location": location,
+                    "stipend": stipend,
                     "source": "Internshala"
                 })
         except Exception as e:
@@ -263,7 +278,7 @@ def fetch_and_parse_job_details(job):
             "logoText": logo_text,
             "logoColor": random.choice(["#FF5A5F", "#635BFF", "#F24E1E", "#5E6AD2", "#B8502E", "#1D4ED8"]),
             "tags": [job["location"], job["source"], f"{len(required_skills)} Skills"],
-            "salaryRange": get_random_stipend(job["source"]),
+            "salaryRange": get_stipend_from_desc_or_source(description, job["source"], job.get("stipend")),
             "deadline": None,
             "applicationUrl": job["detail_url"]
         }
@@ -319,7 +334,7 @@ def generate_fallback_mock(job):
         "logoText": logo_text,
         "logoColor": random.choice(["#FF5A5F", "#635BFF", "#F24E1E", "#5E6AD2", "#B8502E", "#1D4ED8"]),
         "tags": [job["location"], job["source"], "Internship"],
-        "salaryRange": get_random_stipend(job["source"]),
+        "salaryRange": get_stipend_from_desc_or_source(desc, job["source"], job.get("stipend")),
         "deadline": None,
         "applicationUrl": job["detail_url"]
     }

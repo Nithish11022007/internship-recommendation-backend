@@ -112,7 +112,7 @@ async function searchVectorMatchesNode(
   const userEmbedding = await createEmbedding(profileDescription);
   const embeddingString = `[${userEmbedding.join(",")}]`;
 
-  // Query database using cosine distance operator (<=>) on the embedding column
+  // Query database using cosine distance operator (<=>) on the embedding column, filtering out expired ones
   const matches = (await prisma.$queryRaw`
     SELECT 
       id, 
@@ -127,8 +127,9 @@ async function searchVectorMatchesNode(
       "logoText"
     FROM "Internship"
     WHERE embedding IS NOT NULL
+      AND (deadline IS NULL OR deadline > NOW())
     ORDER BY embedding <=> ${embeddingString}::vector ASC
-    LIMIT 30;
+    LIMIT 50;
   `) as (MatchedInternship & { tags: string[] })[];
 
   // Group matches by source to guarantee a diverse mix of platforms
@@ -150,14 +151,14 @@ async function searchVectorMatchesNode(
     }
   }
 
-  // Interleave different platforms to form the final balanced list (up to 10)
+  // Interleave different platforms to form the final balanced list (up to 15)
   const mixed: typeof matches = [];
   let i = 0;
-  while (mixed.length < 10 && (linkedin[i] || internshala[i] || skillIndia[i] || fallback[i])) {
-    if (linkedin[i] && mixed.length < 10) mixed.push(linkedin[i]);
-    if (internshala[i] && mixed.length < 10) mixed.push(internshala[i]);
-    if (skillIndia[i] && mixed.length < 10) mixed.push(skillIndia[i]);
-    if (fallback[i] && mixed.length < 10) mixed.push(fallback[i]);
+  while (mixed.length < 15 && (linkedin[i] || internshala[i] || skillIndia[i] || fallback[i])) {
+    if (linkedin[i] && mixed.length < 15) mixed.push(linkedin[i]);
+    if (internshala[i] && mixed.length < 15) mixed.push(internshala[i]);
+    if (skillIndia[i] && mixed.length < 15) mixed.push(skillIndia[i]);
+    if (fallback[i] && mixed.length < 15) mixed.push(fallback[i]);
     i++;
   }
 
