@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch --tsconfig tsconfig.json src/server.ts",
     "status-dev": "tsx watch --tsconfig tsconfig.json src/status-server.ts",
-    "build": "tsup src --format esm,cjs --dts",
+    "build": "tsup src --format esm,cjs",
     "start": "node dist/server.js",
     "check": "biome check .",
     "check:fix": "biome check . --write",
