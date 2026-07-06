@@ -34,6 +34,7 @@ export const auth = betterAuth({
 
   advanced: {
     useSecureCookies: env.NODE_ENV === "production",
+    trustedProxyHeaders: true,
 
     defaultCookieAttributes: {
       sameSite: "lax",
