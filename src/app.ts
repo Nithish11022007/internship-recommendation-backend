@@ -24,6 +24,8 @@ import { AppError } from "@/utils/app-error.js";
 
 const app: Express = express();
 
+app.set("trust proxy", true);
+
 app.use(express.json());
 
 app.use(
