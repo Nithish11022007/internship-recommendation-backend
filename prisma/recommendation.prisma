@@ -11,7 +11,7 @@ model Recommendation {
   emailSent      Boolean     @default(false)
   notificationSent Boolean   @default(false)
   createdAt      DateTime    @default(now())
-
+  domainCategory String?
   alerts Alert[]
 
   @@unique([resumeId, internshipId])

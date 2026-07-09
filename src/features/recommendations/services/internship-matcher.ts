@@ -6,7 +6,11 @@ import { env } from "@/config/env.js";
 const matcherSchema = z.object({
   matchScore: z.number().min(0).max(100),
 
+  matchedSkills: z.array(z.string()).default([]),
+
   skillGaps: z.array(z.string()).default([]),
+
+  domainCategory: z.string(),
 
   learningPaths: z.array(z.string()).default([]),
 });
@@ -18,13 +22,37 @@ export type InternshipMatcherInput = {
   internshipDescription: string;
   requiredSkills: string[];
 };
+const classifyDomain = (title: string, description: string) => {
+  const text = (title + " " + description).toLowerCase();
 
+  if (text.includes("react") || text.includes("node") || text.includes("frontend"))
+    return "Web Development";
+
+  if (text.includes("machine learning") || text.includes("artificial intelligence") || text.includes("data"))
+    return "AI/ML";
+
+  if (text.includes("figma") || text.includes("design") || text.includes("ux"))
+    return "UI/UX Design";
+
+  if (text.includes("android") || text.includes("ios") || text.includes("react native"))
+    return "Mobile Development";
+
+  if (text.includes("aws") || text.includes("docker") || text.includes("devops"))
+    return "Cloud & DevOps";
+
+  if (text.includes("security") || text.includes("cyber"))
+    return "Cybersecurity";
+
+  return "Other";
+};
 const buildHeuristicMatch = (input: InternshipMatcherInput) => {
   const resumeSkills = input.resumeSkills.map((skill) => skill.toLowerCase());
   const requiredSkills = input.requiredSkills.map((skill) => skill.toLowerCase());
+
   const matchedSkills = requiredSkills.filter((skill) =>
     resumeSkills.includes(skill),
   );
+
   const skillGaps = requiredSkills.filter(
     (skill) => !resumeSkills.includes(skill),
   );
@@ -39,16 +67,41 @@ const buildHeuristicMatch = (input: InternshipMatcherInput) => {
   );
 
   const learningPaths = skillGaps.map(
-    (skill) => `Study ${skill} through docs, exercises, and hands-on examples.`,
+    (skill) => `Study ${skill} through docs and hands-on practice.`,
+  );
+
+  const domainCategory = classifyDomain(
+    input.internshipTitle,
+    input.internshipDescription
   );
 
   return {
     matchScore: score,
+    matchedSkills,
     skillGaps,
+    domainCategory,
     learningPaths,
   };
 };
+interface MatcherResponse {
+  matchScore?: number;
+  matchedSkills?: string[];
+  skillGaps?: string[];
+  domainCategory?: string;
+  learningPaths?: string[];
+}
 
+const normalizeResponse = (response: MatcherResponse, input: InternshipMatcherInput) => {
+  return {
+    matchScore: response.matchScore ?? 0,
+    matchedSkills: response.matchedSkills ?? [],
+    skillGaps: response.skillGaps ?? [],
+    domainCategory:
+      response.domainCategory ||
+      classifyDomain(input.internshipTitle, input.internshipDescription),
+    learningPaths: response.learningPaths ?? [],
+  };
+};
 export async function matchInternship(input: InternshipMatcherInput) {
   if (!env.GROQ_API_KEY) {
     console.warn(
@@ -74,20 +127,26 @@ export async function matchInternship(input: InternshipMatcherInput) {
         content: `
 You are an internship matching expert.
 
-Compare a student's profile against an internship.
-
-You must return a valid JSON object matching this schema:
+Return JSON in this format:
 {
   "matchScore": number (0-100),
-  "skillGaps": array of strings,
-  "learningPaths": array of strings
+  "matchedSkills": string[],
+  "skillGaps": string[],
+  "domainCategory": string,
+  "learningPaths": string[]
 }
-Do not return any other keys.
 
-Consider:
-- required skills
-- project relevance
-- overall suitability
+Do not return any extra keys.
+
+Domain must be one of:
+- Web Development
+- AI/ML
+- UI/UX Design
+- Mobile Development
+- Cloud & DevOps
+- Cybersecurity
+
+Be accurate and consistent.
 `,
       },
       {
@@ -96,7 +155,7 @@ Consider:
       },
     ]);
 
-    return response;
+    return normalizeResponse(response, input);
   } catch (error) {
     console.warn(
       "⚠️ Groq matching failed. Falling back to heuristic matching.",
@@ -105,3 +164,4 @@ Consider:
     return buildHeuristicMatch(input);
   }
 }
+// testMatcher is intentionally not called here; invoke manually for debugging only

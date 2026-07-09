@@ -72,12 +72,18 @@ export const ingestJobs = async (
     const payload = parseResult.data;
     const jobsToInsert = Array.isArray(payload) ? payload : [payload];
 
-    // 3. Upsert or Batch Insert into Database
+    // 1. Generate embeddings in parallel before writing to database
+    const jobsWithEmbeddings = await Promise.all(
+      jobsToInsert.map(async (job) => {
+        const jobDescription = `${job.title} at ${job.company}. Required skills: ${job.requiredSkills.join(", ")}. Description: ${job.description}`;
+        const jobEmbedding = await createEmbedding(jobDescription);
+        return { job, jobEmbedding };
+      })
+    );
+
+    // 2. Upsert/Batch Insert into Database sequentially
     let insertedCount = 0;
-    for (const job of jobsToInsert) {
-      // Generate embedding for internship details
-      const jobDescription = `${job.title} at ${job.company}. Required skills: ${job.requiredSkills.join(", ")}. Description: ${job.description}`;
-      const jobEmbedding = await createEmbedding(jobDescription);
+    for (const { job, jobEmbedding } of jobsWithEmbeddings) {
       const embeddingString = `[${jobEmbedding.join(",")}]`;
 
       // Find if an internship at the same company with the same title already exists

@@ -1,0 +1,8 @@
+model ScraperLog {
+  id                String    @id @default(cuid())
+  status            String    // "PENDING", "SUCCESS", "FAILED"
+  errorMessage      String?   @db.Text
+  jobsIngestedCount Int       @default(0)
+  startedAt         DateTime  @default(now())
+  completedAt       DateTime?
+}

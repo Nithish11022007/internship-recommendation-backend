@@ -2,10 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { PDFParse } from "pdf-parse";
+import { matchInternship } from "@/features/recommendations/services/internship-matcher.js";
 
 import { recommendationPipeline } from "@/features/recommendations/services/recommendation-flow.js";
 import { prisma } from "@/database/prisma.js";
-import { recommendationEmailQueue } from "@/providers/queues.js";
+import { recommendationEmailQueue, resumeProcessingQueue } from "@/providers/queues.js";
 import { AppError } from "@/utils/app-error.js";
 
 import type { ResumeUploadResult } from "../types/resume.types.js";
@@ -28,6 +29,7 @@ interface RecommendationPayload {
     matchedSkills: string[];
     skillGaps: string[];
     learningPaths: string[];
+    domainCategory: string;
     deadline: string | null;
     sourcePlatform: string | null;
     externalApplyLink: string | null;
@@ -35,10 +37,9 @@ interface RecommendationPayload {
 }
 
 /**
- * Extracts raw text from a PDF buffer.
- * DOCX files are stored as-is — text extraction requires `mammoth` (not yet installed).
+ * Extract text from resume
  */
-const extractText = async (
+export const extractText = async (
   filePath: string,
   mimetype: string,
 ): Promise<string> => {
@@ -50,15 +51,18 @@ const extractText = async (
   }
 
   if (mimetype === DOCX_MIME) {
-    // DOCX text extraction placeholder — integrate mammoth when available
     return "[DOCX file uploaded — text extraction not yet supported]";
   }
 
   throw new AppError("Unsupported file type", 400);
 };
 
+/**
+ * Extract skills from resume text
+ */
 const extractSkillsFromText = (rawText: string): string[] => {
   const normalized = rawText.toLowerCase();
+
   const candidateSkills = [
     "javascript",
     "typescript",
@@ -86,44 +90,19 @@ const extractSkillsFromText = (rawText: string): string[] => {
     "testing",
     "machine learning",
     "data analysis",
-    "typescript",
   ];
 
   const extracted = candidateSkills.filter((skill) =>
     normalized.includes(skill.toLowerCase()),
   );
 
-  const unique = Array.from(new Set(extracted));
-
-  return unique.map((skill) =>
-    skill
-      .split(/[^a-z0-9+.#]/i)
-      .filter(Boolean)
-      .join(" "),
-  );
+  return Array.from(new Set(extracted));
 };
 
-const buildLearningPaths = (skillGaps: string[]): string[] => {
-  const paths: string[] = [];
-
-  for (const gap of skillGaps) {
-    if (gap.toLowerCase().includes("javascript") || gap.toLowerCase().includes("typescript")) {
-      paths.push(`Practice ${gap} with small projects and code challenges.`);
-    } else if (gap.toLowerCase().includes("react") || gap.toLowerCase().includes("next")) {
-      paths.push(`Build a ${gap} portfolio project and review component patterns.`);
-    } else if (gap.toLowerCase().includes("python") || gap.toLowerCase().includes("sql")) {
-      paths.push(`Complete an ${gap} tutorial track and solve real datasets.`);
-    } else if (gap.toLowerCase().includes("figma") || gap.toLowerCase().includes("ui") || gap.toLowerCase().includes("ux")) {
-      paths.push(`Create wireframes and prototypes using ${gap}.`);
-    } else {
-      paths.push(`Study ${gap} through docs, exercises, and hands-on examples.`);
-    }
-  }
-
-  return paths;
-};
-
-const generateRecommendationPipeline = async (
+/**
+ * MAIN PIPELINE
+ */
+export const generateRecommendationPipeline = async (
   resumeId: string,
   userId: string,
   rawText: string,
@@ -135,154 +114,140 @@ const generateRecommendationPipeline = async (
     data: { extractedSkills },
   });
 
-  const internships = await prisma.internship.findMany({
-    select: {
-      id: true,
-      title: true,
-      company: true,
-      location: true,
-      requiredSkills: true,
-      deadline: true,
-      sourcePlatform: true,
-      externalApplyLink: true,
-    },
-  });
-
-  if (internships.length === 0) {
-    return;
-  }
-
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true },
   });
 
-  if (!user) {
+  if (!user) return;
+
+  // Check if skills have changed to prevent spamming emails on identical re-uploads
+  const previousResume = await prisma.resume.findFirst({
+    where: {
+      userId,
+      id: { not: resumeId },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { extractedSkills: true },
+  });
+
+  if (previousResume) {
+    const oldSkills = [...previousResume.extractedSkills].sort().join(",");
+    const newSkills = [...extractedSkills].sort().join(",");
+    if (oldSkills === newSkills) {
+      console.log(`ℹ️ Resume skills have not changed for user ${user.email}. Skipping duplicate email dispatch.`);
+      return;
+    }
+  }
+
+  // 1. Fetch recommendations just created/upserted by the LangGraph pipeline for this resumeId
+  const recommendations = await prisma.recommendation.findMany({
+    where: { resumeId },
+    include: {
+      internship: true,
+    },
+  });
+
+  const now = new Date();
+  const activeRecommendations = recommendations.filter((rec) => {
+    if (!rec.internship.deadline) return true;
+    return new Date(rec.internship.deadline).getTime() >= now.getTime();
+  });
+
+  if (activeRecommendations.length === 0) {
+    console.log(`⚠️ No active (non-expired) recommendations found in database for resume ${resumeId}. Skipping email.`);
     return;
   }
 
-  const recommendationsToSend: RecommendationPayload["recommendations"] = [];
+  const recommendationsToSend = activeRecommendations.map((rec) => ({
+    internshipId: rec.internshipId,
+    title: rec.internship.title,
+    company: rec.internship.company,
+    location: rec.internship.location,
+    matchScore: rec.matchScore,
+    matchedSkills: rec.matchedSkills,
+    skillGaps: rec.skillGaps,
+    learningPaths: rec.learningPaths,
+    domainCategory: rec.domainCategory || "General",
+    deadline: rec.internship.deadline?.toISOString() ?? null,
+    sourcePlatform: rec.internship.sourcePlatform,
+    externalApplyLink: rec.internship.externalApplyLink,
+  }));
 
-  for (const internship of internships) {
-    const normalizedUserSkills = extractedSkills.map((skill) => skill.toLowerCase());
-    const matchedSkills = internship.requiredSkills.filter((skill) =>
-      normalizedUserSkills.includes(skill.toLowerCase()),
-    );
-    const skillGaps = internship.requiredSkills.filter(
-      (skill) => !normalizedUserSkills.includes(skill.toLowerCase()),
-    );
+  // Create notifications/alerts for top 3 matching internships if not already created
+  const topRecommendations = [...recommendationsToSend]
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 3);
 
-    if (matchedSkills.length === 0) {
-      continue;
-    }
-
-    const matchScore = Math.min(
-      99,
-      Math.round(
-        (matchedSkills.length /
-          Math.max(internship.requiredSkills.length, 1)) *
-          100,
-      ),
-    );
-
-    const existing = await prisma.recommendation.findUnique({
+  for (const rec of topRecommendations) {
+    const existingAlert = await prisma.alert.findFirst({
       where: {
-        resumeId_internshipId: {
-          resumeId,
-          internshipId: internship.id,
-        },
+        userId,
+        internshipId: rec.internshipId,
       },
     });
 
-    if (existing) {
-      continue;
+    if (!existingAlert) {
+      const topSkills = rec.matchedSkills.slice(0, 3).join(", ");
+      const missingSkills = rec.skillGaps.slice(0, 3).join(", ");
+      
+      const recRecord = recommendations.find(r => r.internshipId === rec.internshipId);
+      
+      await prisma.alert.create({
+        data: {
+          userId,
+          recommendationId: recRecord?.id,
+          internshipId: rec.internshipId,
+          matchScore: rec.matchScore,
+          text: `New recommendation for ${rec.title} at ${rec.company} (${rec.matchScore}% match). Top skills: ${topSkills || "n/a"}. Missing: ${missingSkills || "n/a"}`,
+          unread: true,
+        },
+      });
     }
-
-    const recommendation = await prisma.recommendation.create({
-      data: {
-        resumeId,
-        internshipId: internship.id,
-        matchScore,
-        matchedSkills,
-        skillGaps,
-        learningPaths: buildLearningPaths(skillGaps),
-      },
-      select: {
-        id: true,
-        internshipId: true,
-        matchScore: true,
-      },
-    });
-
-    const topSkills = matchedSkills.slice(0, 3).join(", ");
-    const missingSkills = skillGaps.slice(0, 3).join(", ");
-
-    await prisma.alert.create({
-      data: {
-        userId,
-        recommendationId: recommendation.id,
-        internshipId: internship.id,
-        matchScore,
-        text: `New recommendation for ${internship.title} at ${internship.company} (${matchScore}% match). Top skills: ${topSkills || "n/a"}. Missing: ${missingSkills || "n/a"}`,
-        unread: true,
-      },
-    });
-
-    recommendationsToSend.push({
-      internshipId: internship.id,
-      title: internship.title,
-      company: internship.company,
-      location: internship.location,
-      matchScore,
-      matchedSkills,
-      skillGaps,
-      learningPaths: buildLearningPaths(skillGaps),
-      deadline: internship.deadline?.toISOString() ?? null,
-      sourcePlatform: internship.sourcePlatform,
-      externalApplyLink: internship.externalApplyLink,
-    });
   }
 
-  if (recommendationsToSend.length > 0) {
-    await recommendationEmailQueue.add(
-      `recommendation-email-${resumeId}`,
-      {
-        userId,
-        userEmail: user.email,
-        resumeId,
-        resumeFileName: "resume.pdf",
-        recommendations: recommendationsToSend,
-      } satisfies RecommendationPayload,
-      {
-        attempts: 3,
-        backoff: {
-          type: "exponential",
-          delay: 3000,
-        },
+  // 2. Queue recommendation email in BullMQ
+  await recommendationEmailQueue.add(
+    `recommendation-email-${resumeId}`,
+    {
+      userId,
+      userEmail: user.email,
+      resumeId,
+      resumeFileName: "resume.pdf",
+      recommendations: recommendationsToSend,
+    } satisfies RecommendationPayload,
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 3000,
       },
-    );
-  }
+    },
+  );
+
+  console.log(`🎯 Recommendation email job queued for user ${user.email} with ${recommendationsToSend.length} matches.`);
 };
 
+/**
+ * Upload resume
+ */
 export const uploadResume = async (
   userId: string,
   file: Express.Multer.File,
 ): Promise<ResumeUploadResult> => {
-  const rawText = await extractText(file.path, file.mimetype);
-
   const relativeUrl = path
     .relative(process.cwd(), file.path)
     .replace(/\\/g, "/");
 
-  const result = await recommendationPipeline.invoke({
-    userId,
-    fileName: file.originalname,
-    fileUrl: relativeUrl,
-    rawText,
-  });
-
-  const resume = await prisma.resume.findUniqueOrThrow({
-    where: { id: result.resumeId },
+  // Create immediate placeholder resume record
+  const resume = await prisma.resume.create({
+    data: {
+      userId,
+      fileName: file.originalname,
+      fileUrl: relativeUrl,
+      rawText: "",
+      extractedSkills: [],
+    },
     select: {
       id: true,
       userId: true,
@@ -294,15 +259,29 @@ export const uploadResume = async (
     },
   });
 
-  await generateRecommendationPipeline(
-    resume.id,
-    userId,
-    rawText,
+  // Dispatch background job to process the resume
+  await resumeProcessingQueue.add(
+    `process-resume-${resume.id}`,
+    {
+      resumeId: resume.id,
+      userId,
+      filePath: file.path,
+      mimetype: file.mimetype,
+      originalname: file.originalname,
+      relativeUrl,
+    },
+    {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+    },
   );
 
   return resume;
 };
 
+/**
+ * Get resumes
+ */
 export const getUserResumes = async (
   userId: string,
 ): Promise<ResumeUploadResult[]> => {
